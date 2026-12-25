@@ -1,0 +1,56 @@
+# OVERDRIVE
+
+A third-person 3D mech survival shooter that runs in a browser tab. Everything (geometry, textures, sound, music) is generated in code, so there are no downloaded assets, accounts or paid services.
+
+**Players** need desktop Chrome, Edge or Opera GX, a keyboard and a mouse. They open the link and click Deploy.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD | Move |
+| Shift | Dash (ground or air), hold to boost |
+| Space | Jump, hold for jump jets |
+| C | Slam, while airborne |
+| Left / right mouse | Right arm / left arm weapon |
+| Q / E | Left / right shoulder weapon (hold missiles to build locks, release to fire) |
+| 1 to 4, or wheel | Swap right arm weapon |
+| X | Swap left arm weapon |
+| R | Reload |
+| F | Overdrive, when the reactor is full |
+| Esc or P | Pause |
+
+## Put it online
+
+`npm run build` writes one self-contained file, `dist/index.html`. Any static host can serve it. Pick one of these; each gives you a public URL to send to friends.
+
+**Cloudflare Pages, no Git needed (fastest)**
+1. Run `npm install`, then `npm run build`.
+2. Go to dash.cloudflare.com, then Workers & Pages, Create, Pages, Upload assets.
+3. Drag in the `dist` folder and deploy. Your link is `https://<name>.pages.dev`.
+
+**GitHub Pages**
+1. Create a GitHub repository and push this folder to its `main` branch.
+2. In the repository open Settings, Pages, and set Source to **GitHub Actions**.
+3. Open the Actions tab and run "Deploy to GitHub Pages" (later pushes deploy by themselves). Your link is `https://<user>.github.io/<repo>/`.
+
+**Vercel or Cloudflare from Git**
+Import the repository. Framework: Vite. Build command: `npm run build`. Output folder: `dist`.
+
+**itch.io**
+Upload `dist/index.html` as an HTML game, tick "This file will be played in the browser", and enable the fullscreen button.
+
+## Work on it locally
+
+This only runs on your own machine; nobody else can open the link it prints.
+
+```
+npm install
+npm run dev
+```
+
+`http://localhost:5199/?dev` adds `window.od`, a playtest harness: `od.bot(true)` turns on an autopilot, `await od.run(1, 300)` plays a run at speed and returns a per-wave log. It is not needed to play.
+
+## If it runs slowly
+
+Settings has Low, Medium, High and Ultra, a resolution scale, and dynamic resolution (on by default). Check that hardware acceleration is enabled in the browser's system settings.

@@ -1,0 +1,20 @@
+{
+  "name": "overdrive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5199 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5198"
+  },
+  "dependencies": {
+    "@fontsource/saira-condensed": "^5.3.1",
+    "@fontsource/saira-extra-condensed": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

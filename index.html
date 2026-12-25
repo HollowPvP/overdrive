@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OVERDRIVE</title>
+<meta name="claude:search" content="OVERDRIVE is a fast third-person 3D mech survival shooter that runs in the browser. Pilot a jet-boosted combat mech through a burning foundry, fight escalating waves of war machines and a three-phase walking fortress, pick randomised upgrades between waves, and trigger Overdrive for a surge of speed and firepower. Keyboard and mouse. Similar in spirit to Armored Core, DOOM Eternal and roguelite arena shooters.">
+<meta name="theme-color" content="#0a0908">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 4h24v24H4z' fill='%23110f0d'/%3E%3Cpath d='M9 23 16 8l7 15h-5l-2-5-2 5z' fill='%23ff7a2e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="ov"></canvas>
+<div id="hud" hidden>
+  <section id="h-wave"><div class="big"><span id="wv">1</span></div><div><b id="wname">CONTACT</b><p><span id="wleft">0</span> hostiles</p></div></section>
+  <section id="h-score"><div class="big" id="score">0</div><p><b id="mult">x1.0</b><i id="stk"></i></p><p class="row"><span><b id="kills">0</b> kills</span><span><b id="salv">0</b> salvage</span><span id="time">0:00</span></p></section>
+  <section id="h-boss" hidden><div><b id="bname">MOLOCH</b><span id="bphase">PHASE 1</span></div><div class="bbar"><i id="bghost"></i><i id="bbar"></i><u style="left:34%"></u><u style="left:68%"></u></div><div id="bparts"></div></section>
+  <section id="h-hull"><div class="row"><div class="big" id="hp">1000</div><div class="lab"><b>HULL</b><span id="arn">ARMOR 500</span></div></div><div class="bar hp"><em id="hpg"></em><i id="hpb"></i></div><div class="bar ar"><i id="arb"></i></div><div class="bar sh" id="shw" hidden><i id="shb"></i></div></section>
+  <section id="h-od"><div class="odbar"><i id="odb"></i></div><p id="odt">REACTOR <b>0%</b></p></section>
+  <section id="h-wpn"><div class="w" id="wL"><kbd>RMB</kbd><div><b></b><div class="bar"><i></i></div></div><span></span></div><div class="w" id="wR"><kbd>LMB</kbd><div><b></b><div class="bar"><i></i></div></div><span></span></div><div class="pods"><div class="w s" id="wQ"><kbd>Q</kbd><div><b></b><div class="bar"><i></i></div></div></div><div class="w s" id="wE"><kbd>E</kbd><div><b></b><div class="bar"><i></i></div></div></div></div></section>
+  <div id="toast"><h2></h2><p></p></div>
+  <div id="ticks"></div>
+  <div id="hint"></div>
+  <div id="fps" hidden></div>
+</div>
+<div id="load" class="scr on"><div class="ld"><h1>OVERDRIVE</h1><div class="lbar"><i id="lb"></i></div><p id="lt">Starting renderer</p></div></div>
+<div id="menu" class="scr"><div class="m-left"><h1>OVER<br>DRIVE</h1><p class="sub">The line broke at dawn. You are what is left of it.</p><nav><button id="b-play" class="pri">Deploy</button><button id="b-hangar">Hangar</button><button id="b-rec">Records</button><button id="b-set">Settings</button></nav></div><div class="m-foot"><span id="m-best"></span><span class="keys"><kbd>WASD</kbd> move <kbd>Shift</kbd> dash, hold to boost <kbd>Space</kbd> jump, hold for jets <kbd>LMB</kbd><kbd>RMB</kbd> arms <kbd>Q</kbd><kbd>E</kbd> shoulders <kbd>C</kbd> slam <kbd>F</kbd> overdrive</span></div></div>
+<div id="hangar" class="scr"><div class="panel left"><h2>Hangar</h2><div id="slots"></div><div class="btns"><button class="pri" id="hg-play">Deploy</button><button data-back>Back</button></div></div></div>
+<div id="settings" class="scr dim"><div class="panel mid"><h2>Settings</h2><div id="opts"></div><div class="btns"><button class="pri" data-back>Done</button></div></div></div>
+<div id="records" class="scr dim"><div class="panel mid"><h2>Service record</h2><div id="recs" class="stats"></div><div class="btns"><button class="pri" data-back>Back</button></div></div></div>
+<div id="upgrade" class="scr"><div class="up"><header><h2 id="u-title">Wave cleared</h2><p>Choose one modification</p></header><div id="cards"></div><footer><button id="u-reroll"></button><button id="u-repair"></button><button id="u-extra"></button><span id="u-own"></span></footer></div></div>
+<div id="pause" class="scr dim"><div class="panel mid slim"><h2>Paused</h2><div id="p-build"></div><nav><button class="pri" id="p-res">Resume</button><button id="p-set">Settings</button><button id="p-re">Restart run</button><button id="p-quit">Abandon run</button></nav></div></div>
+<div id="over" class="scr"><div class="ov"><h1 id="o-title">Unit lost</h1><p id="o-sub"></p><div class="o-grid"><div class="o-score"><span>Score</span><b id="o-score">0</b><em id="o-rec"></em></div><div id="o-stats" class="stats"></div></div><div id="o-build"></div><div class="btns"><button class="pri" id="o-re">Redeploy <kbd>R</kbd></button><button id="o-hangar">Hangar</button><button id="o-menu">Main menu</button></div></div></div>
+<div id="small" hidden><p>OVERDRIVE needs a keyboard, a mouse and a desktop browser.</p></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

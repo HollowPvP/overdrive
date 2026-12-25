@@ -1,0 +1,45 @@
+import * as THREE from 'three';
+import { G, clamp, damp, rand } from './ctx.js';
+import { Gfx, makeSky } from './gfx.js';
+import { makeTextures } from './textures.js';
+import { uTime, uCut } from './materials.js';
+import { World } from './world.js';
+import { FX } from './fx.js';
+import { Part, drawRig } from './rig.js';
+import { Flames } from './mech.js';
+import { Player } from './player.js';
+import { Combat } from './combat.js';
+import { Enemies } from './enemies.js';
+import { Audio } from './audio.js';
+import { Input } from './input.js';
+import { HUD } from './hud.js';
+import { Game } from './game.js';
+import { UI, loadSettings } from './ui.js';
+import { baseStats } from './upgrades.js';
+const $ = i => document.getElementById(i), step = async (p, t) => { $('lb').style.width = p * 100 + '%'; $('lt').textContent = t; await new Promise(r => { const k = setTimeout(r, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(k); r(); }, 0)); }); };
+function begin() { Part.begin(); G.fx.s.n = 0; G.flames.n = 0; }
+function flush() { Part.end(); G.fx.flush(); G.flames.flush(); uTime.value = G.time % 1000; uCut.value.copy(G.player.center).applyMatrix4(G.cam.matrixWorldInverse.copy(G.cam.matrixWorld).invert()); G.gfx.focusShadow(G.player.pos); }
+
+async function boot() {
+  G.settings = loadSettings(); if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches) { $('small').hidden = false; $('load').classList.remove('on'); return; }
+  await step(.04, 'Starting renderer'); try { G.gfx = new Gfx($('gl')); } catch (e) { $('lt').textContent = 'This browser could not start WebGL 2. Turn on hardware acceleration and reload.'; throw e; }
+  G.scene = G.gfx.scene; G.cam = G.gfx.cam; G.scene.add(G.cam); await step(.12, 'Machining surfaces'); const tex = makeTextures(G.gfx.r, G.settings.quality === 'low' ? 512 : 1024); const sky = makeSky(); G.scene.add(sky); G.gfx.setSky(sky);
+  await step(.25, 'Raising the foundry'); G.world = new World(tex); await step(.45, 'Assembling the platform'); G.fx = new FX(tex); G.flames = new Flames(); G.S = baseStats(); G.player = new Player(tex); G.player.arms = [...G.settings.arms]; G.player.pods = [...G.settings.pods]; G.player.mech.setWeapons(G.player.arms, G.player.pods);
+  await step(.6, 'Waking the enemy'); G.combat = new Combat(); G.enemies = new Enemies(tex); G.audio = new Audio(); G.hud = new HUD(); G.input = new Input($('gl')); G.game = new Game(); G.combat.reset(); G.player.reset(); G.enemies.reset(); G.world.resetProps();
+  await step(.7, 'Synthesising audio'); try { await G.audio.init(p => { $('lb').style.width = 70 + p * 18 + '%'; }); } catch (e) { console.warn('audio unavailable', e); }
+  G.applyQuality = () => { G.gfx.setQuality(G.settings.quality, G.settings.res); G.fx.p.mul = G.gfx.q.part; G.fx.ash.g.instanceCount = G.fx.ash.max * Math.min(1, G.gfx.q.part); $('fps').hidden = !G.settings.fps; }; G.applyQuality(); G.ui = new UI();
+  await step(.9, 'Compiling shaders'); begin(); G.world.update(.016); for (const t in G.enemies.types) { const r = G.enemies.types[t].spawn(); r.root.position.set(0, -200, 0); drawRig(r, 0, 0, 1); } G.enemies.droneBody(new THREE.Vector3(0, -200, 0), 0); G.enemies.salv.push(new THREE.Matrix4().makeTranslation(0, -200, 0)); G.enemies.pod.push(new THREE.Matrix4().makeTranslation(0, -200, 0)); G.player.idle(.016, 0); G.fx.s.add(0, -200, 0, 1, -200, 0, .1, 1, 1, 1); flush(); G.gfx.render(.016); await step(1, 'Ready'); await document.fonts?.ready;
+  const q = new URLSearchParams(location.search); if (q.has('dev')) { const d = await import('./dev.js'); d.install({ begin, flush, tick }); }
+  G.ui.menu(); last = performance.now(); requestAnimationFrame(frame);
+}
+let last = 0, fN = 0, fT = 0; const heroT = new THREE.Vector3(), heroP = new THREE.Vector3(); let hx = 0;
+function menuCam(dt) { // slow orbit; the hangar swings in for a closer look
+  const h = G.ui.cur === 'hangar' ? 1 : 0; hx = damp(hx, h, 3, dt); const P = G.player.pos, a = 2.62 + Math.sin(G.time * .12) * .16 + hx * .12, d = 17.5 - hx * 2.5, c = G.cam; heroP.set(P.x + Math.sin(a) * d, P.y + 3.2 + Math.sin(G.time * .17) * .5 + hx * 2, P.z + Math.cos(a) * d); c.position.lerp(heroP, c.position.distanceTo(P) > 60 ? 1 : 1 - Math.exp(-4 * dt)); const s = 5.2 - hx * .6; heroT.set(P.x + Math.cos(a) * -s, P.y + 5.4, P.z - Math.sin(a) * -s); c.lookAt(heroT); if (Math.abs(c.fov - 52) > .1) { c.fov = 52; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+}
+export function tick(raw) {
+  const st = G.state, live = st === 'play', u = G.gfx.u; G.slow = Math.max(0, G.slow - raw); G.timeScale = damp(G.timeScale, G.slow > 0 && live ? .26 : 1, 14, raw); let dt = raw * (live ? G.timeScale : 1);
+  u.dmg = damp(u.dmg, 0, 4, raw); u.flash = damp(u.flash, 0, 7, raw); u.ca = damp(u.ca, 0, 9, raw); u.fade = damp(u.fade, 0, 5, raw); u.focus = damp(u.focus, st === 'upgrade' || st === 'pause' ? 1 : 0, 9, raw);
+  if (live || st === 'menu' || st === 'over') { const n = Math.min(3, Math.max(1, Math.ceil(dt / .021))); for (let i = 0; i < n; i++) { const h = dt / n; G.time += h; G.dt = h; begin(); G.world.update(h); if (live) { G.player.update(h); G.game.update(h); G.enemies.update(h); G.combat.update(h); G.input.end(); } else if (st === 'menu') { G.player.idle(h, 2.62 + .5 + hx * .3); menuCam(h); } else { G.player.update(h); G.enemies.update(h); G.combat.update(h); } G.fx.update(h); } flush(); if (live) G.hud.update(raw); } else G.input.end();
+}
+function frame(t) { requestAnimationFrame(frame); const ms = t - last; last = t; if (G.hold) return; tick(clamp(ms / 1000, .001, .06)); G.gfx.render(clamp(ms / 1000, .001, .06)); G.gfx.adapt(ms); fN++; fT += ms; if (fT > 500) { if (G.settings.fps) $('fps').textContent = `${Math.round(fN * 1000 / fT)} fps, ${G.gfx.W}x${G.gfx.H}, ${G.gfx.r.info.render.calls} draws`; G.fps = fN * 1000 / fT; fN = fT = 0; } }
+boot().catch(e => { console.error(e); $('lt').textContent = 'Failed to start: ' + e.message; });
