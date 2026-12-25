@@ -60,14 +60,14 @@ function horizon(W) {
 }
 // Vents charge, hiss, then blow: enemies on top are thrown and hurt, the pilot gets a free launch.
 export function updateVents(W, dt) {
-  const p = G.fx.p, P = G.player, live = G.state === 'play'; for (const v of W.vents) {
-    v.t -= dt; if (v.s === 0) { if (v.t <= 0) { v.s = 1; v.t = 1.25; if (live) G.audio.at('missile', v.x, 1, v.z, .5, .5); } else if (Math.random() < dt * 1.4) p.add(T.SMOKE, v.x + rand(-3, 3), .6, v.z + rand(-3, 3), 1, 3, 0, 1.8, 1, 3.4, .5, .58, .66, .3, .6); }
+  const p = G.fx.p, live = G.state === 'play', far = G.net && !G.net.host; for (const v of W.vents) {
+    v.t -= dt; if (v.s === 0) { if (v.t <= 0 && !far) { v.s = 1; v.t = 1.25; G.net?.emit(['v', W.vents.indexOf(v)]); if (live) G.audio.at('missile', v.x, 1, v.z, .5, .5); } else if (Math.random() < dt * 1.4) p.add(T.SMOKE, v.x + rand(-3, 3), .6, v.z + rand(-3, 3), 1, 3, 0, 1.8, 1, 3.4, .5, .58, .66, .3, .6); }
     else if (v.s === 1) { const k = 1 - v.t / 1.25; if (Math.random() < dt * 40 * p.mul) p.add(T.SMOKE, v.x + rand(-3, 3), .6, v.z + rand(-3, 3), rand(-2, 2), 9 + 16 * k, rand(-2, 2), .9, .8, 3, .55, .66, .78, .5, 1.2); if (Math.random() < dt * 9) p.add(T.RING, v.x, .5, v.z, 0, 0, 0, .4, 7.5, 5, .4, 1.6, 2.4); if (v.t <= 0) { v.s = 2; v.t = .45; v.k = 0; burst(W, v, live); } }
     else { v.k -= dt; if (v.k <= 0) { v.k = .025; for (let i = 0; i < 2; i++) p.add(T.SMOKE, v.x + rand(-2.4, 2.4), 1, v.z + rand(-2.4, 2.4), rand(-5, 5), rand(55, 95), rand(-5, 5), rand(1, 1.8), 1.6, 6.5, .62, .74, .86, .6, 1.7, -8, 1, rand(-1, 1)); p.add(T.SPARK, v.x + rand(-3, 3), 1, v.z + rand(-3, 3), rand(-14, 14), rand(50, 90), rand(-14, 14), rand(.6, 1.1), .16, .05, 1.2, 2.6, 3.4, 1, .8, -60, 1); } if (v.t <= 0) { v.s = 0; v.t = rand(6, 13); } }
   }
 }
 function burst(W, v, live) {
   const P = G.player, p = G.fx.p; p.add(T.RING, v.x, .6, v.z, 0, 0, 0, .55, 4, 20, 1, 2.6, 3.6); p.add(T.FLARE, v.x, 3, v.z, 0, 0, 0, .2, 12, 18, .8, 2.2, 3); G.gfx.flash(v.x, 5, v.z, .4, .85, 1, 700, 60, .4); G.fx.dust(v.x, 0, v.z, 0, 0, 3, 8); G.fx.addShake(.3, v.x, 0, v.z); if (!live) return; G.audio.at('boomM', v.x, 2, v.z, .9, 1.35); G.gfx.shock({ x: v.x, y: 3, z: v.z }, 30, .03, .4);
-  for (const e of [...G.enemies.list]) { if (e.dead || e.boss) continue; if (Math.hypot(e.p.x - v.x, e.p.z - v.z) < 7.5 + e.r * .5 && e.p.y < 26) { G.enemies.damage(e, 240, { x: e.c.x, y: e.c.y, z: e.c.z, aux: true }); if (!e.dead && e.type !== 'siege') { e.vel.y = Math.max(e.vel.y, e.type === 'walker' ? 26 : 44); e.stag = Math.max(e.stag, .9); } } }
+  if (!G.net || G.net.host) for (const e of [...G.enemies.list]) { if (e.dead || e.boss) continue; if (Math.hypot(e.p.x - v.x, e.p.z - v.z) < 7.5 + e.r * .5 && e.p.y < 26) { G.enemies.damage(e, 240, { x: e.c.x, y: e.c.y, z: e.c.z, aux: true }); if (!e.dead && e.type !== 'siege') { e.vel.y = Math.max(e.vel.y, e.type === 'walker' ? 26 : 44); e.stag = Math.max(e.stag, .9); } } }
   if (!P.dead && Math.hypot(P.pos.x - v.x, P.pos.z - v.z) < 7.6 && P.pos.y < 16) { P.vel.y = 72; P.ground = false; P.airT = .2; P.air = 0; P.slam = false; P.jumpT = .3; P.en = Math.min(100, P.en + 35); G.hud.tick('GEYSER LAUNCH', 1); G.audio.play('jump', 1, .8); }
 }

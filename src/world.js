@@ -213,10 +213,12 @@ export class World {
   resetProps() {
     for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; const r = rng(G.game?.daily ? G.game.daily.seed + 5 : Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
   }
-  addProp(k, r = Math.random) { const t = this.pt[k]; for (let q = 0; q < 20; q++) { const x = (r() - .5) * 350, z = (r() - .5) * 350; if (Math.hypot(x, z + 60) < 16 || !this.free(x, z, 5)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(r() * 6.28).setPosition(x, 0, z), seed: r() }; this.props.push(col.prop); return; } }
-  hitProp(p, dmg) {
-    if (!p.alive) return; p.hp -= dmg; p.f = 1; if (p.hp > 0) return; p.alive = false; p.col.on = false; const t = p.t;
-    if (t.boom) { const y = t.h * .5; setTimeout(() => { G.fx.explode(p.x, y, p.z, t.boom); G.combat.blast(p.x, y, p.z, t.boom * 1.5, t.dmg, { prop: true }); }, rand(20, 130)); } else { G.fx.explode(p.x, 1.4, p.z, 2.6); if (Math.random() < .5) G.game.dropSalvage(p.x, 1.5, p.z, 2); } G.game.regrow = (G.game.regrow || 0) + 1;
+  // co-op: the partner's barrels stand exactly where the host's do
+  setProps(l) { for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; for (const [id, k, x, z, s] of l) { const t = Object.hasOwn(this.pt, k) && this.pt[k]; if (!t || ![x, z, s].every(Number.isFinite)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(s * 6.28).setPosition(x, 0, z), seed: s }; this.props.push(col.prop); } }
+  addProp(k, r = Math.random) { const t = this.pt[k]; for (let q = 0; q < 20; q++) { const x = (r() - .5) * 350, z = (r() - .5) * 350; if (Math.hypot(x, z + 60) < 16 || !this.free(x, z, 5)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id: this.pid = (this.pid || 0) + 1, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(r() * 6.28).setPosition(x, 0, z), seed: r() }; this.props.push(col.prop); return; } }
+  hitProp(p, dmg, far) {
+    if (!p.alive) return; p.hp -= dmg; p.f = 1; if (p.hp > 0) return; p.alive = false; if (!far) G.net?.emit(['pr', p.id]); p.col.on = false; const t = p.t;
+    if (t.boom) { const y = t.h * .5; setTimeout(() => { G.fx.explode(p.x, y, p.z, t.boom); G.combat.blast(p.x, y, p.z, t.boom * 1.5, t.dmg, { prop: true, far }); }, rand(20, 130)); } else { G.fx.explode(p.x, 1.4, p.z, 2.6); if (Math.random() < .5) G.game.dropSalvage(p.x, 1.5, p.z, 2); } G.game.regrow = (G.game.regrow || 0) + 1;
   }
   update(dt) {
     this.t += dt; if (this.moltenU) { this.moltenU.uT.value = this.t; this.coreL.intensity = 1500 + 350 * Math.sin(this.t * 7) * Math.sin(this.t * 2.3); } else updateVents(this, dt); const P = G.fx.p, c = G.cam.position;

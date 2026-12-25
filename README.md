@@ -67,3 +67,11 @@ Settings has Low, Medium, High and Ultra, a resolution scale, and dynamic resolu
 ## Leaderboard
 
 Scores live in a free Firebase project (Cloud Firestore, Spark plan). The project id is in `src/board.js`; set it to an empty string to switch the leaderboard off. `firestore.rules` decides what can be written, and is published in the Firebase console under Firestore, Rules. Players can add scores but never edit or delete them. To remove an entry, open Firestore, Data, `boards/all/scores` (or `boards/d<number>/scores` for a daily) and delete the document.
+
+## Co-op
+
+Two players, browser to browser. One hosts and sends a link or a six-character code; the other joins. The host's browser runs the enemies and waves, and each browser decides what hits its own pilot. A downed player can be repaired by standing next to them, or gets back up when the wave ends. If either player drops out, the other carries on alone.
+
+Game traffic goes straight between the players over WebRTC, so they can see each other's IP address. The Firebase project only passes the two connection messages, in `rooms/<code>`. A room can be opened by its code but not listed, can't be read after 20 minutes, and is deleted once the players connect. There is no relay server, so some strict networks (offices, schools, some mobile carriers) can't connect.
+
+The code is in `src/net.js` (connection) and `src/coop.js` (everything shared). To test on one machine, open two copies with `?dev&rooms=local`. Co-op scores don't go on the leaderboard or into personal bests, but kills count towards unlocks.

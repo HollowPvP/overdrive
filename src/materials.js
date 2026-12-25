@@ -3,11 +3,11 @@ import { addMood, NOISE, WET, iceUniform } from './shaders.js';
 export const energy = { value: new THREE.Color(.25, 1.5, 2.6) };   // pilot energy colour
 export const uCut = { value: new THREE.Vector3(0, 0, -1) };        // view-space pilot position: scenery between camera and mech dithers away
 export const uTime = { value: 0 };
-export function uber(tex, { scale = .25, instanced = false, windows = false, env = 1 } = {}) {
+export function uber(tex, { scale = .25, instanced = false, windows = false, env = 1, glow = energy } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, normalMap: tex.normal, envMapIntensity: env });
   m.normalMap.repeat.set(1, 1);
   m.onBeforeCompile = sh => {
-    addMood(sh); sh.uniforms.uDetail = { value: tex.detail }; sh.uniforms.uEnergy = energy; sh.uniforms.uT = uTime; sh.uniforms.uCut = uCut; sh.uniforms.uI = iceUniform;
+    addMood(sh); sh.uniforms.uDetail = { value: tex.detail }; sh.uniforms.uEnergy = glow; sh.uniforms.uT = uTime; sh.uniforms.uCut = uCut; sh.uniforms.uI = iceUniform;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aMat; attribute vec4 aCol; varying vec4 vMat; varying vec3 vCol; ${instanced ? 'attribute vec4 iFx; varying vec4 vFx;' : 'varying vec3 vWp;'}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>

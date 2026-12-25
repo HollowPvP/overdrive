@@ -26,5 +26,17 @@ service cloud.firestore {
       allow list: if request.query.limit <= 50;
       allow create: if boardOk() && runOk(request.resource.data);
     }
+    // Co-op rooms: two handshake messages, reachable only by code, never listed, and gone within minutes.
+    match /rooms/{code} {
+      function fresh() { return request.time < resource.data.at + duration.value(20, 'm'); }
+      function sdp(s) { return s is string && s.size() > 50 && s.size() < 12000; }
+      allow get: if resource == null || fresh();
+      allow create: if code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['offer', 'at']) && request.resource.data.keys().hasAll(['offer', 'at'])
+        && sdp(request.resource.data.offer) && request.resource.data.at == request.time;
+      allow update: if fresh() && !('answer' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer']) && sdp(request.resource.data.answer);
+      allow delete: if true;
+    }
   }
 }

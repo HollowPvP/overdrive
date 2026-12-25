@@ -8,7 +8,7 @@ export function vesperInit(e, o) { e.phase = 1; e.tier = o.tier || 1; e.name = [
 const live = (e, n) => !e.comps.find(c => c.name === n).dead;
 export function vesperDown(e, t, why) { if (e.dying || e.down > 0) return; e.down = t; e.act = null; e.aT = .6; e.fell = false; e.stag = 0; G.hud.toast('VESPER IS DOWN', why || 'CORE EXPOSED. HIT IT.', 'od'); G.audio.at('horn', e.c.x, e.c.y, e.c.z, 1, 1.5); G.fx.explode(e.c.x, e.c.y, e.c.z, 8); }
 function setPhase(e, E, p) {
-  e.phase = p; e.act = 'roar'; e.aT = 1.5; e.stag = 0; e.down = 0; G.hud.phase(p); G.audio.play('horn', 1, 1.55 + p * .1); G.fx.addShake(.6); G.gfx.shock(e.c, 110, .06, .8); G.combat.pool.push(...G.combat.ep); G.combat.ep.length = 0; G.game.dropSalvage(e.c.x, e.c.y, e.c.z, 14, true);
+  G.net?.emit(['clr']); e.phase = p; e.act = 'roar'; e.aT = 1.5; e.stag = 0; e.down = 0; G.hud.phase(p); G.audio.play('horn', 1, 1.55 + p * .1); G.fx.addShake(.6); G.gfx.shock(e.c, 110, .06, .8); G.combat.pool.push(...G.combat.ep); G.combat.ep.length = 0; G.game.dropSalvage(e.c.x, e.c.y, e.c.z, 14, true);
   if (p === 2) G.hud.toast('ESCORTS LAUNCHED', 'IT CALLS THE STORM NOW', 'warn'); else G.hud.toast('AFTERBURNERS LIT', 'IT IS NOT RUNNING. IT IS AIMING.', 'warn'); for (let i = 0; i < 1 + p; i++) E.queueSpawn('interceptor', clamp(e.p.x + rand(-40, 40), -170, 170), clamp(e.p.z + rand(-40, 40), -170, 170), { delay: .5 + i * .3 });
   for (let i = 0; i < 6; i++) setTimeout(() => !e.dead && G.fx.explode(e.c.x + rand(-7, 7), e.c.y + rand(-3, 3), e.c.z + rand(-7, 7), rand(3, 6)), i * 130);
 }
