@@ -2,23 +2,32 @@
 
 A third-person 3D mech survival shooter that runs in a browser tab. Everything (geometry, textures, sound, music) is generated in code, so there are no downloaded assets, accounts or paid services.
 
-**Players** need desktop Chrome, Edge or Opera GX, a keyboard and a mouse. They open the link and click Deploy.
+**Players** need desktop Chrome, Edge or Opera GX, and a keyboard and mouse or a controller. They open the link and click Deploy.
+
+- Three frames (Vanguard, Lynx, Bastion), six arm weapons, three shoulder weapons, nine paint jobs. Some are earned; Records lists what each one needs.
+- Two zones: the Foundry District and the Frozen Shipyard, where vents under the ice throw anything standing on them.
+- Bosses every fifth wave: Moloch on 5, 15, 25 and Vesper on 10, 20, 30.
+- A daily challenge with the same waves, loadout and upgrade offers for everyone that UTC day, and a score card to paste into a chat.
+- Photo mode, from the pause menu.
+
+Progress is stored in the player's own browser. There is no server.
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| WASD | Move |
-| Shift | Dash (ground or air), hold to boost |
-| Space | Jump, hold for jump jets |
-| C | Slam, while airborne |
-| Left / right mouse | Right arm / left arm weapon |
-| Q / E | Left / right shoulder weapon (hold missiles to build locks, release to fire) |
-| 1 to 4, or wheel | Swap right arm weapon |
-| X | Swap left arm weapon |
-| R | Reload |
-| F | Overdrive, when the reactor is full |
-| Esc or P | Pause |
+| Keyboard and mouse | Controller | Action |
+| --- | --- | --- |
+| WASD | Left stick | Move |
+| Mouse | Right stick | Aim |
+| Shift | LB | Dash (ground or air), hold to boost |
+| Space | A or RB | Jump, hold for jump jets |
+| C | B | Slam, while airborne |
+| Left / right mouse | RT / LT | Right arm / left arm weapon |
+| Q / E | X / Y | Left / right shoulder weapon (hold missiles to build locks, release to fire) |
+| 1 to 6, or wheel | D-pad right | Swap right arm weapon |
+| X | D-pad left | Swap left arm weapon |
+| R | D-pad down | Reload |
+| F | R3 or D-pad up | Overdrive, when the reactor is full |
+| Esc or P | Start | Pause |
 
 ## Put it online
 

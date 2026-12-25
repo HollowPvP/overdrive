@@ -43,7 +43,8 @@ export const UPG = [
   ['phx', 'Phoenix Protocol', 'DEFENSE', 3, 1, 'Once per run, rebuild at 50% hull instead of dying.', S => S.revive = 1, []],
   ['god', 'Forbidden Core', 'OFFENSE', 3, 1, '+50% damage and +25% fire rate, but -30% max hull.', S => { S.dmg += .5; S.rate += .25; S.hp *= .7; G.player.hp = Math.min(G.player.hp, S.hp); }, ['rate', 'leech']],
 ].map(a => ({ id: a[0], name: a[1], cat: a[2], rar: a[3], max: a[4], text: a[5], fx: a[6], syn: a[7] }));
-export function roll(owned, wave, n = 3) {
+export function roll(owned, wave, n = 3, R = null) {
   const out = [], luck = Math.min(1, wave / 18); const wt = [1 - luck * .5, .62 + luck * .35, .2 + luck * .4, .05 + luck * .16];
+  if (R) return UPG.map(u => [u, R() ** (1 / wt[u.rar])]).sort((a, b) => b[1] - a[1]).map(a => a[0]).filter(u => (owned[u.id] || 0) < u.max).slice(0, n); // daily: the same offer for everyone, whatever they own
   while (out.length < n) { const pool = UPG.filter(u => (owned[u.id] || 0) < u.max && !out.includes(u)); if (!pool.length) break; const ws = pool.map(u => wt[u.rar] / (u.rar === 0 ? 1 : 1) * (u.syn.some(s => owned[s]) ? 1.9 : 1)); let r = Math.random() * ws.reduce((a, b) => a + b, 0), i = 0; while ((r -= ws[i]) > 0 && i < pool.length - 1) i++; out.push(pool[i]); } return out;
 }

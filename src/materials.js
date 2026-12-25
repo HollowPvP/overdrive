@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addMood, NOISE, WET } from './shaders.js';
+import { addMood, NOISE, WET, iceUniform } from './shaders.js';
 export const energy = { value: new THREE.Color(.25, 1.5, 2.6) };   // pilot energy colour
 export const uCut = { value: new THREE.Vector3(0, 0, -1) };        // view-space pilot position: scenery between camera and mech dithers away
 export const uTime = { value: 0 };
@@ -7,13 +7,13 @@ export function uber(tex, { scale = .25, instanced = false, windows = false, env
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, normalMap: tex.normal, envMapIntensity: env });
   m.normalMap.repeat.set(1, 1);
   m.onBeforeCompile = sh => {
-    addMood(sh); sh.uniforms.uDetail = { value: tex.detail }; sh.uniforms.uEnergy = energy; sh.uniforms.uT = uTime; sh.uniforms.uCut = uCut;
+    addMood(sh); sh.uniforms.uDetail = { value: tex.detail }; sh.uniforms.uEnergy = energy; sh.uniforms.uT = uTime; sh.uniforms.uCut = uCut; sh.uniforms.uI = iceUniform;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aMat; attribute vec4 aCol; varying vec4 vMat; varying vec3 vCol; ${instanced ? 'attribute vec4 iFx; varying vec4 vFx;' : 'varying vec3 vWp;'}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
       vNormalMapUv=uv*${scale.toFixed(4)}; vMat=aMat; vCol=aCol.rgb*aCol.rgb; ${instanced ? 'vFx=iFx; vNormalMapUv+=iFx.w;' : 'vWp=(modelMatrix*vec4(position,1.)).xyz;'}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uDetail; uniform vec3 uEnergy; uniform float uT; varying vec4 vMat; varying vec3 vCol; uniform vec3 uCut; ${instanced ? 'varying vec4 vFx;' : 'varying vec3 vWp;'} float gWear; ${NOISE}`)
+      uniform sampler2D uDetail; uniform vec3 uEnergy; uniform float uT; varying vec4 vMat; varying vec3 vCol; uniform vec3 uCut; uniform float uI; float gSn=0.; ${instanced ? 'varying vec4 vFx;' : 'varying vec3 vWp;'} float gWear; ${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       ${instanced ? '' : `{vec3 vp=-vViewPosition; float cl=dot(uCut,uCut), ct=dot(vp,uCut)/cl; if(ct<.86&&cl>4.){float cd=length(vp-uCut*max(ct,0.)); float k=smoothstep(1.4,4.2,cd)+smoothstep(.62,.86,ct);
         if(k<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}}`}
@@ -25,10 +25,11 @@ export function uber(tex, { scale = .25, instanced = false, windows = false, env
       diffuseColor.rgb*=vCol*(det.r*2.)*mix(1.12,.55,dirt)*(.9+.2*det.a);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.45,.43),gWear*.85);
       ${instanced ? 'diffuseColor.rgb*=mix(1.,.35,clamp(vFx.y,0.,1.)*smoothstep(.35,.6,det2.g));' : `
-      float ww=vWp.y<.6?1.:0.; diffuseColor.rgb*=mix(1.,.72,smoothstep(7.,0.,vWp.y)*(.4+.6*grun));`}
+      float ww=vWp.y<.6?1.:0.; diffuseColor.rgb*=mix(1.,.72,smoothstep(7.,0.,vWp.y)*(.4+.6*grun));
+      if(uI>.5){float up=(vec4(normalize(vNormal),0.)*viewMatrix).y;gSn=smoothstep(.45,.85,up+(det2.g-.5)*.55)*step(em,.01);gSn=max(gSn,smoothstep(1.6,0.,vWp.y)*smoothstep(.35,.6,det2.g+.15)*.8*step(em,.01));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.62,.70)*(.86+.28*det.a),gSn);}`}
       if(em>.01)diffuseColor.rgb*=.12;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(mix(vMat.x+(.5-grun)*.45+dirt*.12,.30,gWear),.08,1.);`)
-      .replace('#include <metalnessmap_fragment>', `float metalnessFactor=mix(vMat.y,1.,gWear);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(clamp(mix(vMat.x+(.5-grun)*.45+dirt*.12,.30,gWear),.08,1.),.86,gSn);`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor=mix(vMat.y,1.,gWear)*(1.-gSn);`)
       .replace('#include <emissivemap_fragment>', `
       ${instanced ? `float eg=vMat.z<0.?1.:vFx.z; totalEmissiveRadiance+=(vMat.z<0.?uEnergy:vCol)*em*eg;
         totalEmissiveRadiance+=vec3(1.,.82,.62)*vFx.x*(.35+gWear);
@@ -43,10 +44,10 @@ export function uber(tex, { scale = .25, instanced = false, windows = false, env
 export function floorMaterial(tex) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, normalMap: tex.normal, normalScale: new THREE.Vector2(1.1, 1.1) });
   m.onBeforeCompile = sh => {
-    addMood(sh); sh.uniforms.uDetail = { value: tex.detail };
+    addMood(sh); sh.uniforms.uDetail = { value: tex.detail }; sh.uniforms.uI = iceUniform;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz; vNormalMapUv=vW*vec2(1.,-1.)*.036;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uDetail; varying vec2 vW; float gWet; ${NOISE}${WET}
+      uniform sampler2D uDetail; uniform float uI; varying vec2 vW; float gWet,gDrift=0.; ${NOISE}${WET}
       float bx(vec2 p,vec2 b){vec2 d=abs(p)-b;return max(d.x,d.y);}`)
       .replace('#include <color_fragment>', `
       vec4 det=texture2D(uDetail,vNormalMapUv); vec4 det2=texture2D(uDetail,vNormalMapUv*.31+.2);
@@ -61,8 +62,12 @@ export function floorMaterial(tex) {
       pt=max(pt,step(abs(r-17.),.5)+step(abs(r-14.6),.18)); vec3 wh=vec3(.42,.40,.36);
       if(r<12.){vec2 q=aw.y>aw.x?vec2(vW.x,vW.y-sign(vW.y)*112.):vec2(vW.y,vW.x-sign(vW.x)*112.); float hh=min(bx(vec2(abs(q.x)-4.,q.y),vec2(1.,7.)),bx(q,vec2(4.,1.))); if(hh<0.){pt=1.;pc=wh;}}
       col=mix(col,pc*(.6+.5*gr),pt*wearP*.85);
-      col*=mix(1.,.34,gWet); diffuseColor.rgb*=col;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(mix(.78-.3*(1.-gr),.07,gWet),.05,1.);`)
+      if(uI>.5){ // wind-scoured deck, snow drifts, black ice where the foundry would have puddles
+        float dr=vn(vW*.021+11.)*.6+vn(vW*.07+4.)*.28+vn(vW*.31)*.12;gDrift=smoothstep(.40,.56,dr+(det2.g-.5)*.22)*(1.-gWet);float ripple=.5+.5*sin(vW.x*.9+vW.y*.45+vn(vW*.12)*9.);
+        vec3 sn=vec3(.50,.57,.67)*(.80+.22*ripple+.18*det.a);float ck=smoothstep(.022,.0,abs(vn(vW*.16+31.)-.5))+.6*smoothstep(.016,.0,abs(vn(vW*.37+7.)-.5));vec3 ic=vec3(.035,.085,.12)*(.7+.6*vn(vW*.5))+vec3(.30,.42,.50)*ck*.34;
+        col=mix(col*.8,sn,gDrift);col=mix(col,ic,gWet);}
+      else col*=mix(1.,.34,gWet); diffuseColor.rgb*=col;`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(mix(mix(.78-.3*(1.-gr),.9,gDrift),.07,gWet),.05,1.);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=.05;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal=normalize(mix(normal,normalize(vNormal),gWet*.93));`);

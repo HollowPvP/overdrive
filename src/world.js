@@ -5,18 +5,18 @@ import { Kit } from './kit.js';
 import { uber, floorMaterial } from './materials.js';
 import { RigType, Part } from './rig.js';
 import { T } from './particles.js';
-import { SUN_KEY } from './shaders.js';
+import { buildShipyard, updateVents } from './shipyard.js';
 export const ARENA = 192;
 const TAU = Math.PI * 2;
 export class World {
-  constructor(tex) {
-    this.cols = []; this.props = []; this.emit = []; this.cones = []; this.t = 0; this.boomT = 2;
-    const K = this.K = { m: new Kit(), c: new Kit(), f: new Kit() }; this.R = rng(9177);
-    this.layout(); this.perimeter(); this.skyline();
-    this.mats = { m: uber(tex.metal, { scale: .062 }), c: uber(tex.concrete, { scale: .11 }), f: uber(tex.metal, { scale: .02, windows: true }) };
-    for (const k in K) { for (const g of K[k].chunks(k === 'f' ? 420 : 72)) { const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = k !== 'f'; m.receiveShadow = k !== 'f'; m.matrixAutoUpdate = false; G.scene.add(m); } }
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200).rotateX(-Math.PI / 2), floorMaterial(tex.floor)); fl.receiveShadow = true; G.scene.add(fl);
-    this.makeMolten(); this.makeCones(); this.makeTitans(); this.propTypes(tex); this.K = null;
+  constructor(tex, kind = 'foundry') {
+    this.kind = kind; this.root = new THREE.Group(); G.scene.add(this.root); this.vents = []; this.titans = []; this.cols = []; this.props = []; this.emit = []; this.cones = []; this.t = 0; this.boomT = 2;
+    const K = this.K = { m: new Kit(), c: new Kit(), f: new Kit(), g: new Kit() }; this.R = rng(kind === 'foundry' ? 9177 : 4411);
+    if (kind === 'foundry') { this.layout(); this.perimeter(); this.skyline(); } else buildShipyard(this);
+    this.mats = { m: uber(tex.metal, { scale: .062 }), c: uber(tex.concrete, { scale: .11 }), f: uber(tex.metal, { scale: .02, windows: true }), g: uber(tex.concrete, { scale: .018 }) };
+    for (const k in K) { if (!K[k].P.length) continue; const far = k === 'f' || k === 'g'; for (const g of K[k].chunks(far ? 420 : 72)) { const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = !far; m.receiveShadow = !far; m.matrixAutoUpdate = false; this.root.add(m); } }
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200).rotateX(-Math.PI / 2), floorMaterial(tex.floor)); fl.receiveShadow = true; this.root.add(fl);
+    if (kind === 'foundry') this.makeMolten(); else { const l = this.coreL = new THREE.PointLight(0xffb070, 620, 110, 1.6); l.position.set(-6, 34, 0); this.root.add(l); } this.makeCones(); this.makeTitans(); this.propTypes(tex); this.K = null;
   }
   // ---------- collision ----------
   cbox(x, y0, z, w, h, d) { const c = { k: 0, x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2, on: true }; this.cols.push(c); return c; }
@@ -129,7 +129,7 @@ export class World {
       else if (R() < .7) { const h = 9; this.K.m.set('metalD').at(x, y + h / 2, z).cube(.3, h, .3); this.K.m.at(x, y + h, z).cube(...S(.25, .25, 7)); for (const e of [-1, 1]) { this.lamp(x + (along ? e * 3.2 : 0), y + h - .18, z + (along ? 0 : e * 3.2), ...S(.5, .14, 1.5), [1, .72, .42], 14); this.cones.push([x + (along ? e * 3.2 : 0), y + h - .2, z + (along ? 0 : e * 3.2), 5, h]); } }
     }
   }
-  floodlight(x, z, h = 20) { const m = this.K.m; this.B('c', 'concreteD', x, 0, z, 2.4, 1.4, 2.4, .2); m.set('metalD').at(x, h / 2, z).cyl(.4, h, 10, .05, .25); m.at(x, h, z).box(4.4, .5, .6, .08); for (let i = -1; i <= 1; i++) { m.set('black').at(x + i * 1.4, h - .5, z).box(1.1, .7, 1, .1); this.lamp(x + i * 1.4, h - .9, z, .85, .12, .75, [1, .8, .58], 16); } this.cones.push([x, h - .9, z, 8.5, h - .9]); this.ccyl(x, 0, z, .7, h); }
+  floodlight(x, z, h = 20, C = [1, .8, .58]) { const m = this.K.m; this.B('c', 'concreteD', x, 0, z, 2.4, 1.4, 2.4, .2); m.set('metalD').at(x, h / 2, z).cyl(.4, h, 10, .05, .25); m.at(x, h, z).box(4.4, .5, .6, .08); for (let i = -1; i <= 1; i++) { m.set('black').at(x + i * 1.4, h - .5, z).box(1.1, .7, 1, .1); this.lamp(x + i * 1.4, h - .9, z, .85, .12, .75, C, 16); } this.cones.push([x, h - .9, z, 8.5, h - .9]); this.ccyl(x, 0, z, .7, h); }
   wall(x, z, w, h, d) { this.B('c', 'concrete', x, 0, z, w, h, d, .25, w > d ? { tz: .6 } : { tx: .6 }); const m = this.K.m; m.set('yellow').at(x, h - .1, z).box(w > d ? w - .4 : d * .1 + .8, .3, w > d ? .9 : d - .4, .05); this.cbox(x, 0, z, w > d ? w : w * .85, h, w > d ? d * .85 : d); }
   core() { // molten reactor at map centre
     const m = this.K.m, c = this.K.c; this.B('c', 'concrete', 0, 0, 0, 58, 5, 58, .5, { tx: .97, tz: .97 }); this.cbox(0, 0, 0, 57, 5, 57); this.B('m', 'metal', 0, 5, 0, 38, 7, 38, .4); this.cbox(0, 5, 0, 38, 7, 38);
@@ -187,30 +187,31 @@ export class World {
   makeMolten() {
     this.moltenU = { uT: { value: 0 } }; const m = new THREE.ShaderMaterial({ uniforms: this.moltenU, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uT;varying vec2 vUv;float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){vec2 p=vUv*vec2(26.,16.);float a=n(p+vec2(n(p*.5+uT*.3)*2.,-uT*2.6)),b=n(p*2.3-vec2(uT*.4,uT*4.));float v=pow(a*.6+b*.5,2.2);float ban=.7+.3*sin(vUv.y*36.-uT*5.);gl_FragColor=vec4(vec3(1.,.30,.055)*(.7+v*9.*ban)+vec3(1.,.8,.5)*pow(v,3.)*8.,1.);}` });
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 4.9, 46, 32, 1, true), m); c.position.set(0, 39, 0); G.scene.add(c);
-    const l = this.coreL = new THREE.PointLight(0xff8a3c, 1700, 120, 1.6); l.position.set(0, 22, 0); G.scene.add(l);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 4.9, 46, 32, 1, true), m); c.position.set(0, 39, 0); this.root.add(c);
+    const l = this.coreL = new THREE.PointLight(0xff8a3c, 1700, 120, 1.6); l.position.set(0, 22, 0); this.root.add(l);
   }
   makeCones() {
     const g = new THREE.ConeGeometry(1, 1, 24, 1, true).translate(0, -.5, 0), n = this.cones.length; const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: 'varying float vY;varying vec3 vN,vV;void main(){vY=-position.y;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vN=vec3(normal.x,0.,normal.z);vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: 'varying float vY;varying vec3 vN,vV;void main(){float f=abs(dot(normalize(vV.xz),normalize(vN.xz+1e-4)));float d=length(vV);gl_FragColor=vec4(vec3(1.,.66,.36)*pow(f,2.2)*pow(max(1.-vY,0.),1.5)*.26*smoothstep(4.,20.,d)*exp(-d*.006),1.);}' });
-    const im = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(); this.cones.forEach(([x, y, z, r, h], i) => { M.makeScale(r, h, r).setPosition(x, y, z); im.setMatrixAt(i, M); }); im.frustumCulled = false; im.renderOrder = 15; G.scene.add(im);
-    const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, vertexShader: 'varying vec2 vQ;varying float vD;void main(){vQ=position.xz;vec4 w=instanceMatrix*vec4(position,1.);vD=length(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'varying vec2 vQ;varying float vD;void main(){float r=length(vQ);gl_FragColor=vec4(vec3(1.,.6,.3)*pow(max(0.,1.-r),1.6)*.34*exp(-vD*.006),1.);}' });
-    const ip = new THREE.InstancedMesh(pg, pm, n); this.cones.forEach(([x, y, z, r, h], i) => { M.makeScale(r * 1.3, 1, r * 1.3).setPosition(x, y - h + .05, z); ip.setMatrixAt(i, M); }); ip.frustumCulled = false; ip.renderOrder = 4; G.scene.add(ip);
+      fragmentShader: 'varying float vY;varying vec3 vN,vV;void main(){float f=abs(dot(normalize(vV.xz),normalize(vN.xz+1e-4)));float d=length(vV);gl_FragColor=vec4(' + (this.kind === 'foundry' ? 'vec3(1.,.66,.36)' : 'vec3(.62,.80,1.05)') + '*pow(f,2.2)*pow(max(1.-vY,0.),1.5)*.26*smoothstep(4.,20.,d)*exp(-d*.006),1.);}' });
+    const im = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(); this.cones.forEach(([x, y, z, r, h], i) => { M.makeScale(r, h, r).setPosition(x, y, z); im.setMatrixAt(i, M); }); im.frustumCulled = false; im.renderOrder = 15; this.root.add(im);
+    const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, vertexShader: 'varying vec2 vQ;varying float vD;void main(){vQ=position.xz;vec4 w=instanceMatrix*vec4(position,1.);vD=length(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'varying vec2 vQ;varying float vD;void main(){float r=length(vQ);gl_FragColor=vec4(' + (this.kind === 'foundry' ? 'vec3(1.,.6,.3)' : 'vec3(.55,.74,1.)') + '*pow(max(0.,1.-r),1.6)*.34*exp(-vD*.006),1.);}' });
+    const ip = new THREE.InstancedMesh(pg, pm, n); this.cones.forEach(([x, y, z, r, h], i) => { M.makeScale(r * 1.3, 1, r * 1.3).setPosition(x, y - h + .05, z); ip.setMatrixAt(i, M); }); ip.frustumCulled = false; ip.renderOrder = 4; this.root.add(ip);
   }
   makeTitans() { // colossal machines striding through the distant haze
     this.titans = []; const mk = () => { const k = new Kit(); k.set('hull').at(0, 96, 0).box(46, 30, 62, 5, { tx: .7, tz: .8 }); k.set('metalD').at(0, 118, 10).box(26, 18, 30, 4, { tx: .6 }); k.set('hull').at(0, 100, 40).box(24, 16, 26, 3, { tx: .8 }); k.glow([1, .12, .04], 26).at(0, 102, 53.4).cube(17, 2.4, 1); k.set('steel').at(24, 116, 34, Math.PI / 2, 0, 0).cyl(3.4, 74, 14, .5); k.at(-24, 116, 34, Math.PI / 2, 0, 0).cyl(3.4, 74, 14, .5); for (let i = 0; i < 5; i++) k.set('metalD').at((i - 2) * 8, 132, -14, -.3).cyl(1.6, 24, 8, .3); return k.geo(); };
     const leg = () => { const k = new Kit(); k.set('metalD').at(0, -22, 0, .25).box(12, 50, 15, 2, { bx: .7, bz: .7 }); k.set('hull').at(0, -46, 6).cyl(8, 13, 14, 1); k.set('hull').at(0, -68, 3, -.12).box(10, 46, 12, 2, { bx: 1.3, bz: 1.3 }); k.set('metalD').at(0, -90, 4).box(20, 7, 28, 2); return k.geo(); }; const gb = mk(), gl = leg();
-    for (const [x, z, h, s] of [[-420, 330, 1.9, 1], [470, -260, -1.2, 1.25]]) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = h; g.scale.setScalar(s); const b = new THREE.Mesh(gb, this.mats.f); g.add(b); const L = [-1, 1].map(q => { const l = new THREE.Mesh(gl, this.mats.f); l.position.set(q * 27, 92, 0); g.add(l); return l; }); G.scene.add(g); this.titans.push({ g, b, L, x, z, h, t: rand(9), f: rand(6) }); }
+    for (const [x, z, h, s] of [[-420, 330, 1.9, 1], [470, -260, -1.2, 1.25]]) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = h; g.scale.setScalar(s); const b = new THREE.Mesh(gb, this.mats.f); g.add(b); const L = [-1, 1].map(q => { const l = new THREE.Mesh(gl, this.mats.f); l.position.set(q * 27, 92, 0); g.add(l); return l; }); this.root.add(g); this.titans.push({ g, b, L, x, z, h, t: rand(9), f: rand(6) }); }
   }
   propTypes(tex) {
+    if (World.pt) { this.pt = World.pt; return; }
     const mat = uber(tex.armor, { scale: .22, instanced: true }); this.propMat = mat; const g1 = new Kit(); g1.set('redC').at(0, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.9, 7, 20, .5); for (const x of [-2.4, 0, 2.4]) g1.set('metalD').at(x, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.98, .3, 20, .05); g1.set('yellow').at(1.2, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.95, .7, 20, .03); for (const x of [-2.4, 2.4]) g1.set('frame').at(x, .7, 0).box(.7, 1.5, 3, .1); g1.set('steel').at(0, 4.7, 0).cyl(.4, .7, 10, .08); g1.glow([1, .25, .04], 6).at(3.55, 2.7, 0).cube(.1, .5, 1.6);
     const g2 = new Kit(); for (const [x, z, y] of [[0, 0, 0], [1.35, .2, 0], [.6, 1.2, 0], [.6, .4, 1.9]]) { g2.set(y ? 'yellow' : 'redC').at(x - .6, y + .95, z - .5).cyl(.62, 1.8, 14, .1); g2.set('metalD').at(x - .6, y + .95, z - .5).cyl(.66, .16, 14, .03); }
     const g3 = new Kit(); g3.set('olive').at(0, 1.4, 0).box(3.4, 2.8, 2.6, .14); for (const x of [-1.2, 0, 1.2]) g3.set('metalD').at(x, 1.4, 0).box(.3, 2.9, 2.75, .06); g3.set('steel').at(0, 2.86, 0).box(1.4, .15, .8, .04);
-    this.pt = { fuel: { part: new Part(g1.geo(), mat, 40), hp: 90, r: 3, h: 4.6, boom: 11, dmg: 260 }, drum: { part: new Part(g2.geo(), mat, 60), hp: 30, r: 1.4, h: 3, boom: 6, dmg: 130 }, crate: { part: new Part(g3.geo(), mat, 70), hp: 50, r: 1.9, h: 2.8, boom: 0, dmg: 0 } };
+    this.pt = World.pt = { fuel: { part: new Part(g1.geo(), mat, 40), hp: 90, r: 3, h: 4.6, boom: 11, dmg: 260 }, drum: { part: new Part(g2.geo(), mat, 60), hp: 30, r: 1.4, h: 3, boom: 6, dmg: 130 }, crate: { part: new Part(g3.geo(), mat, 70), hp: 50, r: 1.9, h: 2.8, boom: 0, dmg: 0 } };
   }
   resetProps() {
-    for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; const r = rng(Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
+    for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; const r = rng(G.game?.daily ? G.game.daily.seed + 5 : Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
   }
   addProp(k, r = Math.random) { const t = this.pt[k]; for (let q = 0; q < 20; q++) { const x = (r() - .5) * 350, z = (r() - .5) * 350; if (Math.hypot(x, z + 60) < 16 || !this.free(x, z, 5)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(r() * 6.28).setPosition(x, 0, z), seed: r() }; this.props.push(col.prop); return; } }
   hitProp(p, dmg) {
@@ -218,7 +219,7 @@ export class World {
     if (t.boom) { const y = t.h * .5; setTimeout(() => { G.fx.explode(p.x, y, p.z, t.boom); G.combat.blast(p.x, y, p.z, t.boom * 1.5, t.dmg, { prop: true }); }, rand(20, 130)); } else { G.fx.explode(p.x, 1.4, p.z, 2.6); if (Math.random() < .5) G.game.dropSalvage(p.x, 1.5, p.z, 2); } G.game.regrow = (G.game.regrow || 0) + 1;
   }
   update(dt) {
-    this.t += dt; this.moltenU.uT.value = this.t; this.coreL.intensity = 1500 + 350 * Math.sin(this.t * 7) * Math.sin(this.t * 2.3); const P = G.fx.p, c = G.cam.position;
+    this.t += dt; if (this.moltenU) { this.moltenU.uT.value = this.t; this.coreL.intensity = 1500 + 350 * Math.sin(this.t * 7) * Math.sin(this.t * 2.3); } else updateVents(this, dt); const P = G.fx.p, c = G.cam.position;
     for (const p of this.props) if (p.alive) { p.f = Math.max(0, p.f - dt * 9); p.t.part.push(p.m, p.f * .5, 1.2 * (1 - p.hp / p.t.hp), 1, p.seed); }
     for (const e of this.emit) { e.t -= dt; if (e.t > 0) continue; const far = Math.hypot(e.x - c.x, e.z - c.z); e.t = e.r * rand(.7, 1.3) / Math.max(.4, P.mul) * (far > 250 ? 1.5 : 1); const s = e.s;
       switch (e.k) {

@@ -1,7 +1,7 @@
 // The OVERDRIVE platform: hard-surface model, IK legs, pistons, thruster plumes, transformation.
 import * as THREE from 'three';
 import { G, clamp, lerp, damp, dampAngle, wrapPi, Spring, rand, smooth } from './ctx.js';
-import { Kit } from './kit.js';
+import { Kit, PAL } from './kit.js';
 import { uber, energy } from './materials.js';
 import { RigType, Part, drawRig } from './rig.js';
 import { T } from './particles.js';
@@ -27,8 +27,14 @@ export class Pistons { // chrome rod sliding in a steel sleeve, stretched betwee
   put(A, B, r, len) { _d.subVectors(B, A); const l = _d.length() || .01; _d.divideScalar(l); _q.setFromUnitVectors(_up, _d); this.s.push(_m.compose(A, _q, _c.set(r, len, r))); _q.setFromUnitVectors(_up, _d.negate()); this.r.push(_m.compose(B, _q, _c.set(r, len, r))); }
 }
 
-function defs() {
-  const D = {};
+// Frames share one skeleton and one set of weapon mounts; the armour, proportions and silhouette differ.
+export const FRAMES = {
+  vanguard: { name: 'VANGUARD', cls: 'All-round frame', desc: 'Balanced plating and thrust. The reference platform.', sc: 1, st: {}, bars: [3, 3, 3] },
+  lynx: { name: 'LYNX', cls: 'Light frame', desc: 'Two air dashes and a hotter core, wrapped in very little armor. Do not stand still.', sc: .9, st: { hp: 700, armor: 320, boost: 1.17, airDash: 2, regen: 1.3, boostCost: .85, jet: 1.12, odGain: 1.15 }, bars: [1, 5, 4] },
+  bastion: { name: 'BASTION', cls: 'Heavy frame', desc: 'Siege plating, deeper magazines and bigger salvos. Turns fights by refusing to leave them.', sc: 1.13, st: { hp: 1550, armor: 950, boost: .84, regen: .9, res: .08, mag: 1.25, missiles: 9, rockets: 12, slam: 1.4, dmg: 1.06 }, bars: [5, 1, 2] },
+};
+function defs(F = 'vanguard') {
+  const D = {}, LY = F === 'lynx', BA = F === 'bastion';
   D.hips = { at: [0, 4.6, 0], geo: kit(k => {
     k.set('frame').at(0, .1, 0).box(1.7, .9, 1.5, .12); k.set('steel').at(0, 0, 0, 0, 0, PI / 2).cyl(.52, 2.5, 18, .08); k.set('black').at(0, .62, 0).cyl(.82, .4, 20, .08); k.set('steel').at(0, .84, 0).cyl(.66, .2, 20, .04);
     k.set('bone').at(0, -.2, .92, -.12).plate([[-.62, .55], [-.42, -.85], [0, -1.15], [.42, -.85], [.62, .55]], .3, .07); k.set('orange').at(0, .02, 1.08, -.12).plate([[-.26, .3], [-.18, -.4], [.18, -.4], [.26, .3]], .12, .04); k.set('black').at(0, -.55, 1.08, -.12).box(.3, .1, .14, .03);
@@ -92,11 +98,20 @@ function defs() {
     D['plasma' + q] = { p: 'gun' + q, geo: kit(k => {
       k.set('black').at(0, 0, .2).box(.95, 1.05, 1.5, .12); k.set('bone').at(0, .56, .15, -.05).box(.7, .24, 1.4, .08); k.set('orange').at(s * .49, .1, .2).box(.06, .3, .8, .02); k.energy(5).at(0, 0, 1.75, PI / 2).cyl(.3, 1.8, 18, .1); for (let i = 0; i < 4; i++) k.set(i % 2 ? 'steel' : 'brass').at(0, 0, 1.1 + i * .42, PI / 2).ring(.56 - i * .02, .16, .2, 22); k.set('metalD').at(0, 0, 2.95, PI / 2).nozzle(.42, .62, .7, .12, 20); for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2 + PI / 2; k.set('bone2').at(Math.cos(a) * .56, Math.sin(a) * .56, 2.1, 0, 0, a - PI / 2).box(.24, .14, 2, .04); } k.set('steel').at(0, -.72, .1, PI / 2).cyl(.26, 1.2, 14, .1); k.set('rubber').at(0, 0, 0).tube([[0, -.72, .7], [0, -.8, 1.2], [0, -.5, 1.4]], .1);
     }) };
+    D['blade' + q] = { p: 'gun' + q, geo: kit(k => {
+      k.set('black').at(0, 0, .25).box(.8, .7, 1.5, .1); k.set('bone').at(0, .42, .2).box(.6, .2, 1.3, .06); k.set('bone2').at(s * .43, 0, .3).box(.1, .5, 1.1, .03); k.set('orange').at(0, .55, .2).box(.16, .08, 1, .02); k.set('metalD').at(0, 0, 1.15).box(1.5, .5, .4, .08, { tx: .8 }); k.mirrorX(e => { k.set('steel').at(e * .62, 0, 1.6, 0, e * .16, 0).box(.18, .36, 1.1, .05); k.energy(5).at(e * .5, 0, 1.55, 0, e * .16, 0).box(.05, .2, .8, .01); });
+      k.push(0, 0, 1.3, PI / 2, 0, 0); k.energy(4.5).at(0, 3.2, 0).plate([[-.4, -3.1], [.4, -3.1], [.46, 1.6], [0, 3.5], [-.46, 1.6]], .1, .03); k.energy(9).at(0, 2.9, 0).plate([[-.13, -3], [.13, -3], [.15, 1.8], [0, 3], [-.15, 1.8]], .17, .04); k.pop();
+    }) };
+    D['flame' + q] = { p: 'gun' + q, geo: kit(k => {
+      k.set('black').at(0, 0, .2).box(.85, .9, 1.6, .1); k.set('bone').at(0, .5, .2, -.04).box(.64, .2, 1.4, .06); k.set('orange').at(s * .44, .1, .2).box(.06, .26, 1, .02); k.set('metalD').at(0, .05, 1.9, PI / 2).cyl(.24, 2, 14, .04); for (let i = 0; i < 5; i++) k.set('steel').at(0, .05, 1.3 + i * .28, PI / 2).cyl(.36, .1, 16, .02); k.set('black').at(0, .05, 3.05, PI / 2).nozzle(.3, .5, .6, .08, 16); k.glow([1, .42, .08], 7).at(0, .05, 2.95, PI / 2).cyl(.2, .1, 12, .02); k.glow([1, .5, .15], 9).at(0, -.42, 3.1).cube(.1, .1, .3); k.set('steel').at(0, -.38, 2.4, PI / 2).cyl(.07, 1.4, 8, .02);
+      for (const x of [-.26, .26]) { k.set('redC').at(x, -.78, .15, PI / 2).cyl(.27, 1.7, 16, .12); k.set('yellow').at(x, -.78, .55, PI / 2).cyl(.28, .12, 16, .02); } k.set('rubber').at(0, 0, 0).tube([[0, -.8, 1], [0, -.7, 1.5], [0, -.2, 1.7]], .1, 7);
+    }) };
     // --- shoulder hardpoints ---
     D['pod' + q] = { p: 'torso', at: [s * 1.35, 2.75, -.75] };
     D['missile' + q] = { p: 'pod' + q, geo: kit(k => { k.set('frame').at(0, .05, 0).box(.4, .5, .6, .06); k.set('bone').at(0, .75, .05).box(1.25, 1.15, 1.9, .13, { tx: .9 }); k.set('orange').at(s * .62, .85, .1).box(.05, .24, 1.2, .02); k.set('metalD').at(0, .75, -.98).box(1, .85, .16, .05); for (let i = 0; i < 6; i++) { const x = (i % 3 - 1) * .36, y = .52 + (i / 3 | 0) * .42; k.set('black').at(x, y, 1.02, PI / 2).cyl(.17, .1, 12, .02); k.set('redC').at(x, y, 1.05, PI / 2).cyl(.1, .16, 10, .05, .03); k.set('black').at(x, y, -1.07, PI / 2).cyl(.12, .06, 10, .02); } }) };
     D['hatch' + q] = { p: 'missile' + q, at: [0, 1.32, .98], geo: kit(k => { k.set('bone2').at(0, -.55, .06).box(1.2, 1.08, .12, .04); k.set('orange').at(0, -.55, .13).box(.5, .12, .04, .01); }) };
     D['rocket' + q] = { p: 'pod' + q, geo: kit(k => { k.set('frame').at(0, .1, 0).box(.4, .55, .7, .06); k.set('olive').at(0, .82, .1, PI / 2).cyl(.68, 2.1, 20, .1); k.set('bone').at(0, 1.42, .05).box(.8, .18, 1.7, .06); k.set('metalD').at(0, .82, 1.1, PI / 2).cyl(.72, .22, 20, .05); k.at(0, .82, -.85, PI / 2).cyl(.72, .22, 20, .05); k.set('yellow').at(0, .82, .6, PI / 2).cyl(.7, .14, 20, .03); for (let i = 0; i < 7; i++) { const a = i / 6 * PI * 2, r = i < 6 ? .42 : 0; k.set('black').at(Math.cos(a) * r, .82 + Math.sin(a) * r, 1.2, PI / 2).cyl(.16, .06, 12, .02); k.set('orange').at(Math.cos(a) * r, .82 + Math.sin(a) * r, 1.21, PI / 2).cyl(.08, .14, 8, .03, .02); } }) };
+    D['grapple' + q] = { p: 'pod' + q, geo: kit(k => { k.set('frame').at(0, .1, 0).box(.4, .55, .7, .06); k.set('bone').at(s * .1, .62, -.1).box(.9, .8, 1.5, .1, { tx: .85 }); k.set('steel').at(0, .7, -.35, 0, 0, PI / 2).cyl(.62, .8, 22, .08); k.set('brass').at(0, .7, -.35, 0, 0, PI / 2).cyl(.5, .9, 22, .04); k.set('orange').at(s * .56, .75, .3).box(.05, .22, .7, .02); k.set('black').at(0, .72, .95, PI / 2).nozzle(.26, .4, .7, .07, 16); k.set('steel').at(0, .72, 1.45, PI / 2).cyl(.14, .8, 10, .03, .04); for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2; k.set('steel').at(Math.cos(a) * .24, .72 + Math.sin(a) * .24, 1.35, 0, 0, a).box(.3, .08, .5, .02, { bx: .6 }); } k.energy(5).at(0, 1.05, .25).box(.4, .05, .7, .01); }) };
     // --- main boosters ---
     D['bst' + q] = { p: 'torso', at: [s * 1.02, 1.35, -1.85], geo: kit(k => {
       k.set('frame').at(0, .1, .05).cyl(.36, .7, 14, .06); k.set('bone').at(s * .1, .12, -.32, .5).box(.95, 1.5, .75, .13, { bx: .82, bz: .85 }); k.set('orange').at(s * .1, .55, -.68, .5).box(.6, .12, .08, .03); k.set('steel').at(s * .05, -.72, -.62, PI + .5).nozzle(.34, .52, .85, .09, 20); k.set('black').at(s * .05, -.5, -.5, PI + .5).cyl(.42, .3, 18, .06); k.energy(5).at(s * .05, -.7, -.6, PI + .5).cyl(.3, .1, 16, .03); for (let i = 0; i < 3; i++) k.set('black').at(s * .1, .2 - i * .16, -.76, .5).box(.6, .07, .1, .02);
@@ -115,28 +130,73 @@ function defs() {
     D['foot' + q] = { p: 'shin' + q, at: [0, -L2, 0], geo: kit(k => {
       k.set('frame').at(0, -.2, .05).box(.56, .42, .9, .08); k.set('bone').at(0, -.14, .52, .32).box(.86, .3, 1.05, .1, { tx: .74 }); k.mirrorX(e => { k.set('black').at(e * .27, -.48, .95, 0, e * .08, 0).box(.44, .27, 1.05, .07, { tz: .72, sz: -.12 }); k.set('steel').at(e * .27, -.36, 1.12, .2, e * .08, 0).box(.36, .14, .5, .04); }); k.set('black').at(0, -.48, -.55).box(.66, .27, .72, .07); k.set('bone2').at(0, -.24, -.55, -.25).box(.56, .24, .6, .06); k.set('metalD').at(0, -.5, .2).box(.8, .2, .8, .05); k.set('steel').at(s * .42, -.05, 0, 0, 0, PI / 2).cyl(.2, .1, 12, .03);
     }) };
-    for (const [n, a, b] of [['thigh', 1.16, 1.2], ['shin', 1.2, 1.2], ['foot', 1.24, 1.18], ['fore', 1.12, 1], ['arm', 1.12, 1.12]]) D[n + q].geo.scale(a, 1, b);
-  } return D;
+    const LS = LY ? .82 : BA ? 1.22 : 1; for (const [n, a, b] of [['thigh', 1.16, 1.2], ['shin', 1.2, 1.2], ['foot', 1.24, 1.18], ['fore', 1.12, 1], ['arm', 1.12, 1.12]]) D[n + q].geo.scale(a * (n === 'fore' ? 1 : LS), 1, b * (n === 'fore' ? 1 : LS));
+  }
+  // frame-specific armour is modelled on top of (or instead of) the reference parts
+  const add = (n, fn) => { const g = D[n].geo, h = kit(fn), out = g.clone(); for (const a of ['position', 'normal', 'uv', 'aCol', 'aMat']) { const A = g.attributes[a], B = h.attributes[a], arr = new A.array.constructor(A.array.length + B.array.length); arr.set(A.array); arr.set(B.array, A.array.length); const C = a === 'aMat' ? new THREE.Float16BufferAttribute(0, 4) : new THREE.BufferAttribute(arr, A.itemSize, A.normalized); if (a === 'aMat') { C.array = arr; C.count = arr.length / 4; } out.setAttribute(a, C); } D[n].geo = out; };
+  if (LY) {
+    D.torso.geo.scale(.84, 1, .92); D.hips.geo.scale(.86, 1, .9);
+    D.head.geo = kit(k => { k.set('frame').at(0, .02, 0).box(.5, .4, .6, .07); k.set('bone').at(0, .34, .12, .1).plate([[-.34, -.2], [.34, -.2], [.26, .22], [-.26, .22]], 1.3, .08); k.set('bone').at(0, .3, .95, .16).box(.42, .28, .8, .08, { tx: .5, tz: .7 }); k.set('black').at(0, .2, .72).box(.62, .16, .5, .04); k.energy(12).at(0, .22, .98).box(.5, .06, .06, .012); k.mirrorX(s => { k.energy(9).at(s * .32, .24, .7, 0, s * .5, 0).box(.05, .06, .34, .01); k.set('bone').at(s * .36, .62, -.45, -.95, 0, s * -.28).plate([[-.1, -.4], [.12, -.4], [.05, 1.5], [-.02, 1.7]], .07, .02); k.set('orange').at(s * .3, .5, -.1, -.95, 0, s * -.28).box(.05, .5, .1, .01); }); });
+    for (const [q, s] of [[0, 1], [1, -1]]) {
+      D['pauld' + q].geo = kit(k => { k.set('frame').at(s * .5, .1, 0).box(.9, .42, 1.1, .08); k.set('steel').at(s * .5, -.1, 0, PI / 2).cyl(.36, 1.3, 16, .05); k.push(s * .7, .35, -.1, 0, 0, s * -.34); k.set('bone').at(0, 0, 0, PI / 2, 0, 0).plate(s > 0 ? [[-.75, 1], [.5, .9], [.95, -.2], [1.05, -2.2], [.3, -1.3], [-.7, -1]] : [[.7, -1], [-.3, -1.3], [-1.05, -2.2], [-.95, -.2], [-.5, .9], [.75, 1]], .22, .06); k.set('orange').at(s * .35, .15, .1).box(.14, .06, 1.2, .02); k.energy(4).at(s * .98, .02, -.7).box(.05, .08, 1.3, .01); k.pop(); k.set('bone2').at(s * 1.15, -.35, 0, 0, 0, s * .1).box(.16, .8, .9, .05, { bz: .5 }); });
+      D['skirt' + q].geo = kit(k => { k.push(s * .1, 0, 0, 0, s * PI / 2, 0); k.set('bone').at(0, -.45, .2, -.14).plate([[-.42, .45], [.42, .45], [.3, -.5], [0, -.95], [-.3, -.5]], .16, .05); k.set('orange').at(0, -.1, .3, -.14).box(.4, .1, .05, .01); k.pop(); });
+      add('bst' + q, k => { k.set('bone').at(s * .3, .75, -.55, -.75, 0, s * -.5).plate([[-.2, -.7], [.3, -.7], [.18, 1.3], [0, 1.9], [-.12, 1.2]], .1, .03); k.energy(5).at(s * .42, .95, -.75, -.75, 0, s * -.5).box(.05, 1.4, .05, .01); });
+      add('shin' + q, k => { k.set('bone').at(0, -.55, -.62, .3).plate([[-.1, -.8], [.1, -.8], [.06, .9], [-.06, .9]], .6, .04); k.energy(4).at(s * .5, -1.1, .1).box(.04, 1, .08, .01); });
+    }
+    add('torso', k => { k.mirrorX(s => { k.set('black').at(s * .62, 2.05, 1.02, .2, s * .3, 0).box(.7, .3, .5, .05); k.set('bone').at(s * .5, 2.3, .85, .35, s * .3, 0).box(.8, .16, .9, .05, { tz: .7 }); }); k.set('orange').at(0, 1.35, 1.42, .16).box(.1, 1, .1, .02); });
+  }
+  if (BA) {
+    D.torso.geo.scale(1.12, 1.02, 1.1); D.hips.geo.scale(1.14, 1, 1.14);
+    D.head.geo = kit(k => { k.set('frame').at(0, -.05, 0).box(1, .5, 1, .1); k.set('bone').at(0, .22, -.05).box(1.15, .5, 1.25, .12, { tx: .72, tz: .8 }); k.set('black').at(0, .16, .52).box(.95, .2, .24, .04); k.energy(10).at(-.2, .16, .65).cyl(.11, .08, 14, .02); k.energy(10).at(.12, .16, .65).box(.26, .06, .05, .01); k.set('bone2').at(0, -.1, .55, .2).box(.8, .28, .4, .06); k.set('orange').at(0, .5, -.05).box(.24, .08, 1, .02); k.set('metalD').at(.45, .8, -.4).cube(.05, 1.1, .05); });
+    for (const [q, s] of [[0, 1], [1, -1]]) {
+      add('pauld' + q, k => { k.set('bone').at(s * .75, .9, 0, 0, 0, s * -.2).box(2.1, .4, 2.7, .13, { tx: .86, tz: .86 }); k.push(s * 1.72, -.15, 0, 0, s * PI / 2, 0); k.set('bone').at(0, 0, 0, -.1).plate([[-1.45, 1.05], [1.45, 1.05], [1.5, -.6], [1, -1.6], [-1, -1.6], [-1.5, -.6]], .34, .1); k.set('orange').at(0, .55, .2, -.1).box(2.3, .24, .1, .03); k.set('bone2').at(0, -.55, .2, -.1).box(1.5, .9, .14, .05); for (const e of [-1, 1]) k.set('steel').at(e * 1.15, .75, .22, PI / 2).cyl(.12, .12, 10, .02); for (let i = 0; i < 5; i++) k.set(i % 2 ? 'black' : 'yellow').at((i - 2) * .3, -1.2, .22, -.1).box(.3, .14, .06, .01); k.pop(); });
+      add('thigh' + q, k => { k.set('bone').at(s * .72, -1, .05).box(.3, 1.7, 1.2, .1, { bz: .8 }); k.set('orange').at(s * .88, -.6, .05).box(.05, .16, .8, .02); });
+      add('shin' + q, k => { k.set('bone').at(0, -1.05, .78, .05).plate([[-.55, -1.05], [.55, -1.05], [.75, .1], [.5, .75], [-.5, .75], [-.75, .1]], .34, .1); k.set('black').at(0, -.8, .97, .05).box(.6, .1, .08, .02); k.at(0, -1.05, .97, .05).box(.6, .1, .08, .02); k.set('bone2').at(s * .72, -1.15, .1).box(.26, 1.5, 1, .08); });
+      add('foot' + q, k => { k.set('bone').at(0, -.12, .75, .3).box(1.35, .34, 1.1, .1, { tx: .8 }); k.set('black').at(0, -.5, 1.35).box(1.25, .26, .7, .07, { tz: .8 }); });
+      add('skirt' + q, k => { k.push(s * .3, 0, 0, 0, s * PI / 2, 0); k.set('bone').at(0, -.8, .36, -.12).plate([[-.95, .8], [.95, .8], [1.05, -.3], [.6, -1.1], [-.6, -1.1], [-1.05, -.3]], .24, .07); k.set('bone2').at(0, -.8, .52, -.12).box(1, .8, .1, .03); k.pop(); });
+    }
+    add('torso', k => { k.set('bone').at(0, 2.55, .95, -.35).box(2, .3, .9, .09); k.mirrorX(s => { k.set('bone').at(s * .95, 1.35, 1.35, .05, s * .3, 0).plate([[-.75, -.85], [.6, -.85], [.85, .3], [.6, .8], [-.75, .8]], .34, .09); k.set('orange').at(s * 1, 1.75, 1.56, .05, s * .3, 0).box(.9, .14, .08, .02); k.set('metalD').at(s * 1.35, 2.9, -1.6, -.12).cyl(.2, 1.7, 14, .04); k.set('black').at(s * 1.35, 3.85, -1.72, -.12).nozzle(.2, .27, .3, .05, 12); }); });
+  }
+  return D;
+}
+// Paint: every body colour is swapped in place, so changing a scheme costs nothing at run time.
+export const PAINTS = {
+  foundry: { name: 'Foundry', c: {} },
+  nightwatch: { name: 'Nightwatch', c: { bone: [[.035, .042, .06], .36, .35], bone2: [[.10, .115, .15], .42, .35], orange: [[.05, .5, .62], .35, .2] } },
+  arctic: { name: 'Arctic', c: { bone: [[.86, .9, .94], .34, .05], bone2: [[.30, .40, .50], .42, .12], orange: [[.03, .20, .60], .36, .2] } },
+  crimson: { name: 'Crimson', c: { bone: [[.40, .018, .016], .32, .25], bone2: [[.075, .07, .075], .42, .4], orange: [[.85, .72, .5], .4, .2] } },
+  hazard: { name: 'Hazard', c: { bone: [[.86, .46, .02], .4, .1], bone2: [[.05, .05, .052], .5, .3], orange: [[.03, .03, .032], .45, .3] } },
+  verdigris: { name: 'Verdigris', c: { bone: [[.045, .20, .16], .38, .4], bone2: [[.36, .22, .08], .32, .9], orange: [[.70, .46, .17], .26, 1] } },
+  ultraviolet: { name: 'Ultraviolet', c: { bone: [[.15, .035, .34], .34, .4], bone2: [[.58, .55, .66], .4, .15], orange: [[.95, .12, .45], .36, .2] } },
+  chrome: { name: 'Mirror', c: { bone: [[.82, .84, .87], .10, 1], bone2: [[.24, .25, .27], .2, 1], orange: [[.86, .06, .025], .3, .3] } },
+  gold: { name: 'Sovereign', c: { bone: [[.90, .56, .16], .17, 1], bone2: [[.045, .04, .04], .3, .6], orange: [[.80, .80, .78], .15, 1] } },
+};
+const enc = c => c.map(v => Math.min(255, Math.round(Math.sqrt(v) * 255))), H16 = v => typeof Float16Array !== 'undefined' ? v : THREE.DataUtils.toHalfFloat(v); // three stores half floats as Float16Array where the browser has it
+export function repaint(type, id) {
+  const P = (PAINTS[id] || PAINTS.foundry).c, map = new Map(); for (const n of ['bone', 'bone2', 'orange']) { const t = P[n] || PAL[n]; map.set(enc(PAL[n][0]).join(), [enc(t[0]), H16(t[1]), H16(t[2])]); }
+  for (const n in type.parts) { const g = type.parts[n].mesh.geometry, C = g.attributes.aCol, M = g.attributes.aMat; const o = g.userData.o || (g.userData.o = [C.array.slice(), M.array.slice()]); C.array.set(o[0]); M.array.set(o[1]); for (let i = 0; i < C.count; i++) { const k = map.get(o[0][i * 4] + ',' + o[0][i * 4 + 1] + ',' + o[0][i * 4 + 2]); if (!k || o[1][i * 4 + 2]) continue; C.array.set(k[0], i * 4); M.array[i * 4] = k[1]; M.array[i * 4 + 1] = k[2]; } C.needsUpdate = M.needsUpdate = true; }
 }
 const PIST = [ // boneA, offsetA, boneB, offsetB, radius, sleeve length (offsets mirrored for side 1)
   ['thigh', [.12, -.7, -.62], 'shin', [.12, -.75, -.62], .1, 1.05], ['thigh', [-.2, -.7, -.6], 'shin', [-.2, -.75, -.6], .1, 1.05], ['hips', [.75, .55, .75], 'thigh', [.0, -.95, .62], .09, 1.0], ['shin', [.24, -1.35, -.5], 'foot', [.2, -.2, -.72], .085, .62], ['shin', [-.24, -1.35, -.5], 'foot', [-.2, -.2, -.72], .085, .62],
   ['torso', [1.3, 1.15, .75], 'arm', [-.1, -.85, .42], .085, .85], ['arm', [0, -.45, -.4], 'fore', [0, .15, -.45], .08, .7], ['torso', [.72, .55, .55], 'hips', [.72, .3, .5], .085, .55], ['torso', [.72, .55, -.6], 'hips', [.72, .3, -.55], .085, .55], ['torso', [1.0, 2.5, -1.0], 'pod', [.0, .3, -.5], .07, .4],
 ];
-export const ARMW = ['vulcan', 'rail', 'shot', 'plasma'], SHW = ['missile', 'rocket'];
-export const MUZZLE = { vulcan: 4.0, rail: 5.9, shot: 3.2, plasma: 3.4 };
+export const ARMW = ['vulcan', 'rail', 'shot', 'plasma', 'flame', 'blade'], SHW = ['missile', 'rocket', 'grapple'];
+export const MUZZLE = { vulcan: 4.0, rail: 5.9, shot: 3.2, plasma: 3.4, flame: 3.4, blade: 5 };
 
 export class Mech {
   constructor(tex) {
-    this.mat = uber(tex.armor, { scale: .30, instanced: true, env: 1.15 }); const type = new RigType(defs(), this.mat, 2); this.rig = type.spawn(); this.n = this.rig.nodes; this.pist = new Pistons(this.mat, 44);
-    for (const q of [0, 1]) { this.n['thigh' + q].rotation.order = 'ZXY'; }
+    this.mat = uber(tex.armor, { scale: .30, instanced: true, env: 1.15 }); this.rigs = {}; this.paint = 'foundry'; this.setFrame('vanguard'); this.pist = new Pistons(this.mat, 44); this.swing = [0, 0]; this.swDir = [1, 1];
     this.hipYaw = 0; this.phase = 0; this.w = { run: 0, boost: 0, air: 0 }; this.crouch = new Spring(150, 15); this.leanX = new Spring(120, 17); this.leanZ = new Spring(120, 17); this.rec = [new Spring(320, 22), new Spring(320, 22)]; this.podRec = [new Spring(260, 20), new Spring(260, 20)]; this.torsoKick = new Spring(200, 18); this.spin = [0, 0]; this.spinV = [0, 0]; this.hatch = [0, 0]; this.pump = [0, 0]; this.od = 0; this.fl = { main: 0, jet: 0, side: 0 }; this.swap = [1, 1]; this.show = ['vulcan', 'shot']; this.flash = 0; this.dmg = 0; this.stepSide = 0; this.gimbal = [0, 0]; this.vPrev = new THREE.Vector3(); this.t = 0; this.idleTwist = 0; this.podShow = ['missile', 'rocket'];
   }
+  setFrame(f) { if (!FRAMES[f]) f = 'vanguard'; let r = this.rigs[f]; if (!r) { r = this.rigs[f] = new RigType(defs(f), this.mat, 2).spawn(); for (const q of [0, 1]) r.nodes['thigh' + q].rotation.order = 'ZXY'; if (this.paint !== 'foundry') repaint(r.type, this.paint); } this.frame = f; this.sc = FRAMES[f].sc; r.root.scale.setScalar(this.sc); r.root.visible = true; this.rig = r; this.n = r.nodes; }
+  setPaint(p) { this.paint = PAINTS[p] ? p : 'foundry'; for (const f in this.rigs) repaint(this.rigs[f].type, this.paint); }
+  slash(q) { this.swing[q] = 1; this.swDir[q] *= -1; }
   setWeapons(arms, pods) { this.next = arms; for (const q of [0, 1]) { if (this.show[q] !== arms[q]) { this.swap[q] = 0; } } this.podShow = pods; }
   nodeWorld(name, x, y, z, out) { return out.set(x, y, z).applyMatrix4(this.n[name].matrixWorld); }
   muzzle(q, out) { return this.nodeWorld('gun' + q, 0, 0, MUZZLE[this.show[q]] ?? 3, out); }
   // s: {pos, vel, yaw, pitch, aim:Vector3, ground, boosting, dash, jet, wish:{x,z}}
   update(dt, s) {
-    this.t += dt; const n = this.n, W = this.w, v = s.vel, sp = Math.hypot(v.x, v.z), od = this.od;
+    this.t += dt; const n = this.n, W = this.w, v = s.vel, sp = Math.hypot(v.x, v.z) / this.sc, od = this.od;
     const wa = s.ground ? 0 : 1, wb = s.ground && (s.boosting || s.dash > 0) && sp > 20 ? 1 : 0, wr = s.ground && !wb && sp > 2 ? clamp(sp / 16, 0, 1) : 0;
     W.air = damp(W.air, wa, 14, dt); W.boost = damp(W.boost, wb, 13, dt); W.run = damp(W.run, wr, 13, dt);
     // hips follow travel direction; walk backwards rather than spin round
@@ -171,10 +231,10 @@ export class Mech {
     }
     root.updateMatrixWorld(true);
     for (const q of [0, 1]) { // guns converge exactly on the aim point
-      const f = n['fore' + q]; _b.setFromMatrixPosition(f.matrixWorld); _d.subVectors(s.aim, _b); if (_d.lengthSq() < 60) _d.set(Math.sin(s.yaw) * Math.cos(s.pitch), Math.sin(s.pitch), Math.cos(s.yaw) * Math.cos(s.pitch)); _d.normalize(); const p = Math.asin(_d.y), y = Math.atan2(_d.x, _d.z); _q.setFromEuler(_e.set(-p - this.rec[q].x * .07, y, 0, 'YXZ')); f.parent.getWorldQuaternion(_q2).invert(); f.quaternion.copy(_q2.multiply(_q)); f.updateMatrixWorld(true);
+      const f = n['fore' + q]; _b.setFromMatrixPosition(f.matrixWorld); _d.subVectors(s.aim, _b); if (_d.lengthSq() < 60) _d.set(Math.sin(s.yaw) * Math.cos(s.pitch), Math.sin(s.pitch), Math.cos(s.yaw) * Math.cos(s.pitch)); _d.normalize(); const p = Math.asin(_d.y), y = Math.atan2(_d.x, _d.z); const sw = this.swing[q] = Math.max(0, this.swing[q] - dt * 3.1), u = 1 - sw, D = this.swDir[q] * (q ? 1 : -1), k = sw > 0 ? Math.cos(smooth(.02, .55, u) * PI) * (1 - smooth(.7, 1, u)) : 0; const rest = this.show[q] === 'blade' && !sw ? .35 : 0; _q.setFromEuler(_e.set(-p - this.rec[q].x * .07 - rest - k * .25, y + k * 1.75 * D, sw > 0 ? D * 1.35 * (1 - smooth(.75, 1, u)) : 0, 'YXZ')); f.parent.getWorldQuaternion(_q2).invert(); f.quaternion.copy(_q2.multiply(_q)); f.updateMatrixWorld(true);
     }
     this.flames(dt, s, sp);
-    this.flash = Math.max(0, this.flash - dt * 7); drawRig(this.rig, this.flash * .7, this.dmg, 1); for (const [A, oa, B, ob, r, l] of PIST) for (const q of [0, 1]) { const m = q ? -1 : 1, na = n[A + q] || n[A], nb = n[B + q] || n[B]; if (B === 'pod' && !nb) continue; this.pist.put(_b.set(oa[0] * m, oa[1], oa[2]).applyMatrix4(na.matrixWorld).clone(), _a.set(ob[0] * m, ob[1], ob[2]).applyMatrix4(nb.matrixWorld).clone(), r, l); }
+    this.flash = Math.max(0, this.flash - dt * 7); drawRig(this.rig, this.flash * .7, this.dmg, 1); for (const [A, oa, B, ob, r, l] of PIST) for (const q of [0, 1]) { const m = q ? -1 : 1, na = n[A + q] || n[A], nb = n[B + q] || n[B]; if (B === 'pod' && !nb) continue; this.pist.put(_b.set(oa[0] * m, oa[1], oa[2]).applyMatrix4(na.matrixWorld).clone(), _a.set(ob[0] * m, ob[1], ob[2]).applyMatrix4(nb.matrixWorld).clone(), r * this.sc, l * this.sc); }
   }
   step(q, sp) { const f = this.n['foot' + q]; _b.setFromMatrixPosition(f.matrixWorld); this.crouch.kick(1.1); G.audio?.play('step', .34 + sp * .006, rand(.9, 1.08), q ? .12 : -.12); if (G.state === 'play') G.fx.addShake(.035); G.fx.dust(_b.x, _b.y - ANK, _b.z, 0, 0, .7, 2); }
   leg(q, t, footPitch) {

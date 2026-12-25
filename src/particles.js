@@ -1,7 +1,7 @@
 // GPU particles (single draw call, premultiplied blending so fire and smoke share a buffer), streak beams, ground decals, ambient ash.
 import * as THREE from 'three';
 import { G, rand } from './ctx.js';
-import { addMood, HAZE, moodUniform, SUN_KEY } from './shaders.js';
+import { addMood, HAZE, moodUniform, hazeUniform, iceUniform } from './shaders.js';
 const FOGV = `varying vec3 vFogV;`, FOGF = `uniform float fogDensity;varying vec3 vFogV;${HAZE}
 float fogA(vec3 v){float d=length(v);float k=.011*v.y;float hf=abs(k)>1e-3?(1.-exp(-k))/k:1.;return 1.-exp(-fogDensity*d*hf*exp(-max(cameraPosition.y,0.)*.011));}`;
 const quadGeo = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); return g; };
@@ -14,7 +14,7 @@ export class Particles {
     ['aP', 'aV', 'aS', 'aC', 'aK'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(b, 4, i * 4))); g.instanceCount = cap;
     for (let i = 0; i < cap; i++) this.d[i * ST + 3] = -999;
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide,
-      uniforms: { uT: { value: 0 }, tN: { value: noise }, fogDensity: { value: .0042 }, uMood: moodUniform },
+      uniforms: { uT: { value: 0 }, tN: { value: noise }, fogDensity: { value: .0042 }, uMood: moodUniform, uHz: hazeUniform },
       vertexShader: `uniform float uT;attribute vec4 aP,aV,aS,aC,aK;varying vec2 vQ;varying vec4 vC;varying float vA,vS;varying float vWy;flat varying int vTy;varying vec2 vRot;${FOGV}
       void main(){float a=(uT-aP.w)/aV.w;if(a<0.||a>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}float t=uT-aP.w;float k=aK.y;vec3 vel=aV.xyz;float ek=exp(-k*t);
         vec3 p=aP.xyz+vel*(k>.01?(1.-ek)/k:t);p.y+=.5*aK.z*t*t;int ty=int(aK.x+.5);vTy=ty;float e=1.-pow(1.-a,ty==4||ty==7?3.:2.2);float sz=mix(aS.x,aS.y,e);
@@ -30,7 +30,7 @@ export class Particles {
         if(vTy==0){float g=max(0.,1.-r);g=g*g*g*(1.-vA)*(1.-vA);col=vC.rgb*g;}
         else if(vTy==1){if(r>1.)discard;vec2 u=vQ*.23+vec2(vS*7.3,vS*3.1);vec3 n=texture2D(tN,u+vA*.05).rgb;float n2=texture2D(tN,u*2.3-vA*.08).b;float body=(1.-r*r)*1.25+(n.r-.5)*1.5+(n2-.55)*.7;float d=smoothstep(.25+vA*.55,1.05+vA*.35,body);
           float fade=smoothstep(0.,.08,vA)*(1.-smoothstep(.35,1.,vA));al=d*fade*vC.a*soft;vec2 q=mat2(vRot.x,vRot.y,-vRot.y,vRot.x)*vQ;float li=.55+.45*dot(q,normalize(vec2(-.3,.8)))+(n2-.5)*.9;
-          col=(vC.rgb*mix(vec3(.13,.14,.19),vec3(1.15,.72,.45),clamp(li,0.,1.)));col=mix(col,fc,f)*al;}
+          col=(vC.rgb*mix(vec3(.13,.14,.19),uHz[4],clamp(li,0.,1.)));col=mix(col,fc,f)*al;}
         else if(vTy==2){if(r>1.)discard;vec2 u=vQ*.27+vec2(vS*5.3,vS*9.1);vec3 n=texture2D(tN,u-vA*.06).rgb;float n2=texture2D(tN,u*2.1+vA*.12).b;float body=(1.-r)*1.35+(n.r-.5)*1.3+(n2-.5)*1.1;
           float d=smoothstep(.12+vA*.75,.55+vA*.75,body);float tmp=clamp(body*1.05-vA*1.55+.18,0.,1.);vec3 fire=heat(tmp)*vC.rgb;float sm=smoothstep(.22,.8,vA);al=d*(1.-smoothstep(.65,1.,vA))*mix(.35,.8,sm)*soft;
           col=fire*d*(1.-smoothstep(.6,1.,vA))*soft*(1.-f*.6)+mix(vec3(.05,.045,.05),fc,f)*al*sm;}
@@ -60,7 +60,7 @@ export class Streaks { // immediate-mode camera-facing beams
   constructor(cap = 900) {
     this.cap = cap; this.n = 0; this.d = new Float32Array(cap * 12); const g = quadGeo(), b = this.b = new THREE.InstancedInterleavedBuffer(this.d, 12); b.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('aB', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('aC', new THREE.InterleavedBufferAttribute(b, 4, 8)); this.g = g;
-    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide, uniforms: { fogDensity: { value: .0042 }, uMood: moodUniform, uT: { value: 0 } },
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide, uniforms: { fogDensity: { value: .0042 }, uMood: moodUniform, uHz: hazeUniform, uT: { value: 0 } },
       vertexShader: `attribute vec4 aA,aB,aC;varying vec2 vQ;varying vec3 vC;varying float vT,vL;${FOGV}void main(){vec3 a=aA.xyz,b=aB.xyz;vec3 d=b-a;float l=length(d);d/=max(l,1e-4);vec3 p=mix(a,b,position.y*.5+.5);float ty=aC.w;vec3 vw=normalize(cameraPosition-p);vec3 s=normalize(cross(d,vw)+1e-5);
         float px=length(cameraPosition-p)*.0011;float w=max(aA.w,px);p+=s*position.x*w+d*position.y*w*(ty<.5?1.:0.);vQ=position.xy;vL=l;vC=aC.rgb*aA.w/w;vT=ty;vFogV=p-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader: `uniform float uT;varying vec2 vQ;varying vec3 vC;varying float vT,vL;${FOGF}void main(){float x=abs(vQ.x);float core=smoothstep(.34,.0,x),gl=pow(max(0.,1.-x),2.5);float v=vQ.y*.5+.5;float e=1.;
@@ -75,7 +75,7 @@ export class Streaks { // immediate-mode camera-facing beams
 export class Decals { // scorch marks + telegraph rings on the ground
   constructor(noise, cap = 220) {
     this.cap = cap; this.i = 0; this.d = new Float32Array(cap * 8); const g = quadGeo(), b = this.b = new THREE.InstancedInterleavedBuffer(this.d, 8); g.setAttribute('aP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('aK', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.instanceCount = cap; for (let i = 0; i < cap; i++) this.d[i * 8 + 4] = -999;
-    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms: { tN: { value: noise }, uT: { value: 0 }, fogDensity: { value: .0042 }, uMood: moodUniform },
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms: { tN: { value: noise }, uT: { value: 0 }, fogDensity: { value: .0042 }, uMood: moodUniform, uHz: hazeUniform },
       vertexShader: `uniform float uT;attribute vec4 aP,aK;varying vec2 vQ;varying float vA,vS,vT;${FOGV}void main(){float a=(uT-aK.x)/aK.y;if(a<0.||a>1.){gl_Position=vec4(2.);return;}vA=a;vS=aK.z;vT=aK.w;vQ=position.xy;vec3 p=aP.xyz+vec3(position.x,.06,position.y)*vec3(aP.w,1.,aP.w);vFogV=p-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader: `uniform sampler2D tN;uniform float uT;varying vec2 vQ;varying float vA,vS,vT;${FOGF}void main(){float r=length(vQ);if(r>1.)discard;float f=1.-fogA(vFogV);
         if(vT<.5){float n=texture2D(tN,vQ*.4+vS*7.).r,n2=texture2D(tN,vec2(atan(vQ.y,vQ.x)*.9,vS)).g;float a=smoothstep(1.,.15,r+(n-.5)*.7+(n2-.5)*.4)*.86*(1.-smoothstep(.7,1.,vA));vec3 h=vec3(1.,.22,.03)*4.*smoothstep(.06,.0,vA)*smoothstep(.55,.7,n)*smoothstep(.7,.1,r);gl_FragColor=vec4(h,a*f);}
@@ -89,10 +89,10 @@ export class Decals { // scorch marks + telegraph rings on the ground
 export class Ash { // ambient embers wrapped around the camera; they stretch as you move through them
   constructor(n = 1400) {
     const g = quadGeo(), a = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) a[i] = Math.random(); g.setAttribute('aR', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n; this.g = g; this.max = n;
-    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uT: { value: 0 }, uV: { value: new THREE.Vector3() }, uE: { value: 0 } },
-      vertexShader: `uniform float uT;uniform vec3 uV;attribute vec4 aR;varying vec2 vQ;varying vec4 vR;varying float vF;void main(){vec3 B=vec3(90.,50.,90.);vec3 p=aR.xyz*B+vec3(3.,-1.6+aR.w*2.4,1.5)*uT+vec3(sin(uT*.9+aR.x*40.),0.,cos(uT*.7+aR.y*40.))*1.2;p=mod(p-cameraPosition+B*.5,B)-B*.5;vF=smoothstep(45.,20.,length(p))*smoothstep(2.,8.,length(p));vec3 w=p+cameraPosition;
-        vec3 v=-uV*.012;float l=length(v);vec3 d=l>.01?v/l:vec3(0,1,0);vec3 s=normalize(cross(d,normalize(p)));float sz=.028+.05*aR.w*aR.w;w+=d*position.y*(sz+l)+s*position.x*sz;vQ=position.xy;vR=aR;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-      fragmentShader: `uniform float uT;varying vec2 vQ;varying vec4 vR;varying float vF;void main(){float g=smoothstep(1.,.2,length(vQ))*vF;float hot=step(.72,vR.w);vec3 c=mix(vec3(.10,.09,.09),vec3(3.6,1.05,.2)*(.6+.4*sin(uT*9.+vR.x*60.)),hot);gl_FragColor=vec4(c*g,g*(1.-hot)*.7);}` });
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uT: { value: 0 }, uV: { value: new THREE.Vector3() }, uI: iceUniform, uE: { value: 0 } },
+      vertexShader: `uniform float uT,uI;uniform vec3 uV;attribute vec4 aR;varying vec2 vQ;varying vec4 vR;varying float vF;void main(){vec3 B=vec3(90.,50.,90.);vec3 p=aR.xyz*B+mix(vec3(3.,-1.6+aR.w*2.4,1.5),vec3(9.,-7.-aR.w*4.,4.),uI)*uT+vec3(sin(uT*.9+aR.x*40.),0.,cos(uT*.7+aR.y*40.))*1.2;p=mod(p-cameraPosition+B*.5,B)-B*.5;vF=smoothstep(45.,20.,length(p))*smoothstep(2.,8.,length(p));vec3 w=p+cameraPosition;
+        vec3 v=-uV*.012;float l=length(v);vec3 d=l>.01?v/l:vec3(0,1,0);vec3 s=normalize(cross(d,normalize(p)));float sz=(.028+.05*aR.w*aR.w)*(1.+uI*.25);w+=d*position.y*(sz+l)+s*position.x*sz;vQ=position.xy;vR=aR;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      fragmentShader: `uniform float uT,uI;varying vec2 vQ;varying vec4 vR;varying float vF;void main(){float g=smoothstep(1.,.2,length(vQ))*vF;if(uI>.5){gl_FragColor=vec4(vec3(.55,.66,.82)*g*.8,g*.8);return;}float hot=step(.72,vR.w);vec3 c=mix(vec3(.10,.09,.09),vec3(3.6,1.05,.2)*(.6+.4*sin(uT*9.+vR.x*60.)),hot);gl_FragColor=vec4(c*g,g*(1.-hot)*.7);}` });
     this.mesh = new THREE.Mesh(g, this.m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 22; G.scene.add(this.mesh);
   }
 }
