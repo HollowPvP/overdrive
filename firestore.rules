@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Scores can be added and read, never changed or removed from the game. Everything else is closed.
+    match /boards/{board}/scores/{id} {
+      function today() { return int(request.time.toMillis() / 86400000) - 20811; }
+      function boardOk() {
+        return board == 'all'
+          || (board.matches('^d[1-9][0-9]{0,4}$')
+              && int(board.split('d')[1]) >= today() - 1
+              && int(board.split('d')[1]) <= today());
+      }
+      function runOk(r) {
+        return r.keys().hasOnly(['name', 'score', 'wave', 'kills', 'secs', 'diff', 'frame', 'arena', 'at'])
+          && r.keys().hasAll(['name', 'score', 'wave', 'kills', 'secs', 'diff', 'frame', 'arena', 'at'])
+          && r.name is string && r.name.matches('^[A-Za-z0-9][A-Za-z0-9 _.-]{0,14}[A-Za-z0-9]$')
+          && r.wave is int && r.wave >= 1 && r.wave <= 200
+          && r.kills is int && r.kills >= 0 && r.kills <= r.wave * 150
+          && r.score is int && r.score > 0 && r.score <= r.wave * 400000
+          && r.secs is int && r.secs >= (r.wave - 1) * 4 && r.secs <= 86400
+          && r.diff in [0, 1, 2]
+          && r.frame in ['vanguard', 'lynx', 'bastion']
+          && r.arena in ['foundry', 'shipyard']
+          && r.at == request.time;
+      }
+      allow list: if request.query.limit <= 50;
+      allow create: if boardOk() && runOk(request.resource.data);
+    }
+  }
+}

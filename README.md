@@ -10,7 +10,7 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 - A daily challenge with the same waves, loadout and upgrade offers for everyone that UTC day, and a score card to paste into a chat.
 - Photo mode, from the pause menu.
 
-Progress is stored in the player's own browser. There is no server.
+Progress is stored in the player's own browser. There is no game server.
 
 ## Controls
 
@@ -63,3 +63,7 @@ npm run dev
 ## If it runs slowly
 
 Settings has Low, Medium, High and Ultra, a resolution scale, and dynamic resolution (on by default). Check that hardware acceleration is enabled in the browser's system settings.
+
+## Leaderboard
+
+Scores live in a free Firebase project (Cloud Firestore, Spark plan). The project id is in `src/board.js`; set it to an empty string to switch the leaderboard off. `firestore.rules` decides what can be written, and is published in the Firebase console under Firestore, Rules. Players can add scores but never edit or delete them. To remove an entry, open Firestore, Data, `boards/all/scores` (or `boards/d<number>/scores` for a daily) and delete the document.
