@@ -218,6 +218,7 @@ export const PAINTS = {
   ember: { name: 'Ember', c: { bone: [[.055, .05, .048], .5, .3], bone2: [[.62, .13, .02], .4, .2], orange: [[.95, .62, .10], .34, .3] } },
   dune: { name: 'Dune', c: { bone: [[.60, .42, .22], .55, .08], bone2: [[.20, .12, .07], .5, .1], orange: [[.10, .36, .42], .4, .2] } },
   jade: { name: 'Jade', c: { bone: [[.10, .34, .20], .3, .2], bone2: [[.72, .70, .60], .4, .08], orange: [[.80, .58, .20], .25, 1] } },
+  hellforged: { name: 'Hellforged', c: { bone: [[.030, .028, .034], .26, .85], bone2: [[.30, .018, .010], .3, .5], orange: [[1, .26, .03], .3, .2] } },
   gold: { name: 'Sovereign', c: { bone: [[.90, .56, .16], .17, 1], bone2: [[.045, .04, .04], .3, .6], orange: [[.80, .80, .78], .15, 1] } },
 };
 const enc = c => c.map(v => Math.min(255, Math.round(Math.sqrt(v) * 255))), H16 = v => typeof Float16Array !== 'undefined' ? v : THREE.DataUtils.toHalfFloat(v); // three stores half floats as Float16Array where the browser has it

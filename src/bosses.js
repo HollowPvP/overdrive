@@ -1,11 +1,12 @@
 // Every boss in the game, behind one interface: how it is announced, how it thinks, how it stands, and what a co-op partner
-// has to be told about it. Moloch and Vesper keep their own files; IXION, ASURA, SERAPH and TYPHON live here.
+// has to be told about it. Moloch and Vesper keep their own files; IXION, ASURA, SERAPH and TYPHON live here. ABADDON, who only comes on every 25th wave, has abaddon.js.
 import * as THREE from 'three';
 import { G, clamp, lerp, damp, dampAngle, wrapPi, rand, pick, smooth } from './ctx.js';
 import { T } from './particles.js';
 import { bossAI, bossInit } from './boss.js';
 import { vesperAI, vesperInit, vesperPose, vesperDown } from './vesper.js';
 import { SEG, NS } from './foes2.js';
+import { abaddon } from './abaddon.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _c = V(), _d = V(), PI = Math.PI, W = 172, EDGE = 176;
 const RED = [10, 1.5, .8], AMB = [10, 5.2, 1.1];
 const pilots = () => G.net ? G.net.pilots() : [G.player], floor = (x, z, y = 4) => G.world.groundAt(x, z, y), live = (e, n) => !e.comps.find(c => c.name === n).dead;
@@ -190,6 +191,7 @@ const typhon = {
 export const BOSSES = {
   boss: { name: 'MOLOCH', sub: 'SIEGE FORTRESS INBOUND', pitch: 1, init: bossInit, ai: bossAI, land: 1 },
   vesper: { name: 'VESPER', sub: 'STRIKE CARRIER INBOUND. LOOK UP.', pitch: 1.6, air: 1, init: vesperInit, ai: vesperAI, pose: vesperPose, at(e, o) { o.copy(e.p); }, broke(e, c) { if (c.name.startsWith('eng')) vesperDown(e, 5.2, 'ENGINE OUT. CORE EXPOSED.'); } },
-  ixion, asura, seraph, typhon,
+  ixion, asura, seraph, typhon, abaddon,
 };
 export const CORES = ['core', 'maw', 'eye'];
+export { base, fall, touch, smash, strikes, mark, next, choose, weak, pilots, floor, live, say, orb };

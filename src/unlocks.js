@@ -11,6 +11,7 @@ export const UNLOCKS = {
   ultraviolet: { kind: 'Paint', name: 'Ultraviolet', need: 'Finish 10 runs', p: r => [(r.dailies || 0) >= 3 ? 10 : r.runs || 0, 10] },
   verdigris: { kind: 'Paint', name: 'Verdigris', need: 'Destroy 3 different bosses', p: r => [r.vesper ? 3 : Object.values(r.slain || {}).filter(n => n > 0).length, 3] },
   chrome: { kind: 'Paint', name: 'Mirror', need: 'Reach wave 15', p: r => [r.wave || 0, 15] },
+  hellforged: { kind: 'Paint', name: 'Hellforged', need: 'Destroy Abaddon, who comes on wave 25', p: r => [r.slain?.abaddon || 0, 1] },
   gold: { kind: 'Paint', name: 'Sovereign', need: 'Score 250,000 in one run', p: r => [r.score || 0, 250000] },
 };
 export const has = id => { const u = UNLOCKS[id]; if (!u) return true; const [a, b] = u.p(G.game?.rec || {}); return a >= b; };

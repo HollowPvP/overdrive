@@ -21,6 +21,8 @@ export const PAL = {
   concrete: [[.27, .262, .25], .85, 0],
   concreteD: [[.15, .148, .147], .85, 0],
   metal:  [[.16, .165, .175], .5, .65],
+  gun:    [[.235, .245, .275], .34, .8],
+  gunD:   [[.115, .12, .14], .38, .8],
   metalD: [[.07, .075, .085], .5, .65],
   yellow: [[.75, .36, .03], .5, .1],
   tankW:  [[.5, .47, .42], .5, .2],
@@ -183,11 +185,11 @@ export class Kit {
     } return this;
   }
   // straight bar between two points
-  bar(a, b, w, round = false, seg = 8) {
+  bar(a, b, w, round = false, seg = 8, r2 = w) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), l = A.distanceTo(B); if (l < 1e-4) return this;
     _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
     this.m.copy(this.base).multiply(_t.compose(A.add(B).multiplyScalar(.5), _q, _s.set(1, 1, 1)));
-    return round ? this.cyl(w, l, seg, .02) : this.cube(w, l, w);
+    return round ? this.cyl(w, l, seg, .02, r2) : this.cube(w, l, w);
   }
   mirrorX(fn) { fn(1); fn(-1); return this; }
   // scatter small mechanical detail over a w*h patch in the current push() frame facing +Z

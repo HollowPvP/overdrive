@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, clamp, damp } from './ctx.js';
 import { NOISE, WET, HAZE, SUN_VIS, SUN_KEY, moodUniform, hazeUniform, iceUniform, fogUniform, wetUniform, coverUniform, THEMES } from './shaders.js';
 import { blit } from './textures.js';
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export const QUALITY = {
   low:    { scale: .75, msaa: 0, shadow: 1024, ssr: 0, ao: 0, rays: 0, lights: 3, part: .45, bloom: 5, dpr: 1, range: 90 },
@@ -32,9 +33,11 @@ export class Gfx {
     this.hemi = new THREE.HemisphereLight(0x8fa3c8, 0x4a3426, 1.1); this.scene.add(this.hemi);
     const f = this.fill = new THREE.DirectionalLight(0x8fb0e8, 1.9); f.position.set(60, 50, -90); this.scene.add(f, f.target);
   }
+  // the same battlefield under a black sun
+  hell(on) { if (on === !!this.was) return; if (!on) { this.setTheme(this.was); this.was = null; return; } const t = this.was = this.theme, up = V3(t.vis.x, Math.max(.34, t.vis.y), t.vis.z).normalize(); this.setTheme({ ...t, vis: up, keyC: 0xffa288, keyI: Math.max(3.8, t.keyI * .7), hemi: [0x8d8296, 0x54241c, 1.05], fill: [0x9fb4e6, 1.8], haze: [V3(.088, .020, .016), V3(.020, .007, .011), V3(.26, .03, .012)], smoke: V3(1.15, .5, .4), sky: [V3(.016, .006, .009), V3(.34, .030, .014), V3(.62, .06, .025), V3(.20, .03, .015), V3(1.3, .10, .02), V3(.034, .009, .012)], ecl: .1, disc: .99999, aur: 0, star: 0, cov: .95, planet: [0, 1, 0, 0], ray: V3(.5, .09, .04), tint: V3(1.03, .97, .97), air: THEMES.caldera.air, fog: Math.min(t.fog, .0038) }); }
   setTheme(id) {
-    const t = THEMES[id], H = hazeUniform.value; this.theme = t; SUN_VIS.copy(t.vis); SUN_KEY.copy(t.key); for (let i = 0; i < 3; i++) H[i].copy(t.haze[i]); H[4].copy(t.smoke); iceUniform.value = t.ice; fogUniform.value = this.scene.fog.density = t.fog; wetUniform.value.set(...t.wet); coverUniform.value.set(...t.cover); G.fx?.ash.air(t.air); this.key.color.set(t.keyC); this.key.intensity = t.keyI; this.hemi.color.set(t.hemi[0]); this.hemi.groundColor.set(t.hemi[1]); this.hemi.intensity = t.hemi[2]; this.fill.color.set(t.fill[0]); this.fill.intensity = t.fill[1];
-    const s = this.sky.material.uniforms; t.sky.forEach((c, i) => s.uSk.value[i].copy(c)); s.uDisc.value = t.disc; s.uAur.value = t.aur; s.uStar.value = t.star; s.uCov.value = t.cov; s.uPl.value.set(...t.planet); s.uPc.value.set(...t.planetC); const f = this.pFin.uniforms; f.uRayC.value.copy(t.ray); f.uTint.value.copy(t.tint); this.scene.environment?.dispose(); this.setSky(this.sky);
+    if (typeof id === 'string') { this.was = null; id = THEMES[id]; } const t = id, H = hazeUniform.value; this.theme = t; SUN_VIS.copy(t.vis); SUN_KEY.copy(t.key); for (let i = 0; i < 3; i++) H[i].copy(t.haze[i]); H[4].copy(t.smoke); iceUniform.value = t.ice; fogUniform.value = this.scene.fog.density = t.fog; wetUniform.value.set(...t.wet); coverUniform.value.set(...t.cover); G.fx?.ash.air(t.air); this.key.color.set(t.keyC); this.key.intensity = t.keyI; this.hemi.color.set(t.hemi[0]); this.hemi.groundColor.set(t.hemi[1]); this.hemi.intensity = t.hemi[2]; this.fill.color.set(t.fill[0]); this.fill.intensity = t.fill[1];
+    const s = this.sky.material.uniforms; t.sky.forEach((c, i) => s.uSk.value[i].copy(c)); s.uDisc.value = t.disc; s.uAur.value = t.aur; s.uEcl.value = t.ecl || 0; s.uStar.value = t.star; s.uCov.value = t.cov; s.uPl.value.set(...t.planet); s.uPc.value.set(...t.planetC); const f = this.pFin.uniforms; f.uRayC.value.copy(t.ray); f.uTint.value.copy(t.tint); this.scene.environment?.dispose(); this.setSky(this.sky);
   }
   setSky(sky) {
     this.sky = sky; const pm = new THREE.PMREMGenerator(this.r), s = new THREE.Scene(), par = sky.parent; s.add(sky); const vis = sky.material.uniforms.uEnv; vis.value = 1;
@@ -43,12 +46,13 @@ export class Gfx {
   makePasses() {
     const D = { tDepth: { value: null }, iVP: { value: this.ivp }, uVP: { value: this.vp }, uCam: { value: this.cam.position }, uNF: { value: new THREE.Vector2(.4, 4000) } };
     this.pAO = pass(`varying vec2 vUv;${DEPTH} uniform vec2 uPx;uniform float uAsp;float by(vec2 p){p=mod(floor(p),4.);vec2 a=mod(p,2.),b=floor(p*.5);return (4.*mod(a.x*2.+a.y*3.,4.)+mod(b.x*2.+b.y*3.,4.)+.5)/16.;}
-      void main(){float d=texture2D(tDepth,vUv).r;if(d>=.99999){gl_FragColor=vec4(1);return;}vec3 p=wpos(vUv,d);
-      vec2 e=uPx;vec3 px=wpos(vUv+vec2(e.x,0),texture2D(tDepth,vUv+vec2(e.x,0)).r)-p,mx=p-wpos(vUv-vec2(e.x,0),texture2D(tDepth,vUv-vec2(e.x,0)).r);
-      vec3 py=wpos(vUv+vec2(0,e.y),texture2D(tDepth,vUv+vec2(0,e.y)).r)-p,my=p-wpos(vUv-vec2(0,e.y),texture2D(tDepth,vUv-vec2(0,e.y)).r);
+      // half-size pixels sit on the corner between four depth texels: step to a centre, or rounding draws stripes
+      void main(){vec2 U=(floor(vUv/uPx+.25)+.5)*uPx;float d=texture2D(tDepth,U).r;if(d>=.99999){gl_FragColor=vec4(1);return;}vec3 p=wpos(U,d);
+      vec2 e=uPx;vec3 px=wpos(U+vec2(e.x,0),texture2D(tDepth,U+vec2(e.x,0)).r)-p,mx=p-wpos(U-vec2(e.x,0),texture2D(tDepth,U-vec2(e.x,0)).r);
+      vec3 py=wpos(U+vec2(0,e.y),texture2D(tDepth,U+vec2(0,e.y)).r)-p,my=p-wpos(U-vec2(0,e.y),texture2D(tDepth,U-vec2(0,e.y)).r);
       vec3 n=normalize(cross(dot(px,px)<dot(mx,mx)?px:mx,dot(py,py)<dot(my,my)?py:my));float z=lin(d);
       float R=1.9;float sr=min(R/z*.8,.12);float a=by(gl_FragCoord.xy)*6.283;float s=0.;
-      for(int i=0;i<10;i++){float k=(float(i)+.5)/10.;float t=a+float(i)*2.4;vec2 o=vec2(cos(t)/uAsp,sin(t))*sr*k;vec2 q=vUv+o;vec3 v=wpos(q,texture2D(tDepth,q).r)-p;float l=dot(v,v);
+      for(int i=0;i<10;i++){float k=(float(i)+.5)/10.;float t=a+float(i)*2.4;vec2 o=vec2(cos(t)/uAsp,sin(t))*sr*k;vec2 q=(floor((U+o)/uPx)+.5)*uPx;vec3 v=wpos(q,texture2D(tDepth,q).r)-p;float l=dot(v,v);
         s+=max(0.,dot(v,n)-.03-z*.0008)/(l+.08)*step(l,R*R*3.);}
       float ao=clamp(1.-s*.26,0.,1.);gl_FragColor=vec4(mix(ao,1.,smoothstep(60.,220.,z)));}`, { ...D, uPx: { value: new THREE.Vector2() }, uAsp: { value: 1 } });
     this.pRes = pass(`varying vec2 vUv;uniform sampler2D tC,tAO,tSim;uniform vec2 uAPx;uniform float uT,uSea;${DEPTH}${NOISE}${WET}
@@ -137,7 +141,7 @@ export class Gfx {
   age(dt) { for (const l of this.lights) l.t += dt; for (const s of this.sw) s.t += dt; }
   render(dt) {
     const r = this.r, q = this.q, u = this.u, U = this.pFin.uniforms, c = this.cam; if (!this.rt) return; r.info.reset();
-    this.age(dt); for (const l of this.lights) { l.o.intensity = l.t < l.life ? l.i * (1 - l.t / l.life) ** 2 : 0; }
+    this.hell(!!G.enemies?.list.some(e => e.B?.last && !e.dead)); this.age(dt); for (const l of this.lights) { l.o.intensity = l.t < l.life ? l.i * (1 - l.t / l.life) ** 2 : 0; }
     { const t = this.theme, k = 1 - u.dark * .5; this.key.intensity = t.keyI * k; this.hemi.intensity = t.hemi[2] * k; this.fill.intensity = t.fill[1] * k; this.scene.environmentIntensity = t.env * k; } moodUniform.value.w = u.od; this.sky?.position.copy(c.position);
     c.updateMatrixWorld(); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, c);
     this.vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.ivp.copy(this.vp).invert();
@@ -161,9 +165,9 @@ export class Gfx {
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 export function makeSky() {
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uMood: moodUniform, uHz: hazeUniform, uEnv: { value: 0 }, uT: { value: 0 }, uSk: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDisc: { value: .999 }, uAur: { value: 0 }, uStar: { value: 0 }, uCov: { value: 1 }, uPl: { value: new THREE.Vector4(0, 1, 0, 0) }, uPc: { value: new THREE.Vector3() } },
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uMood: moodUniform, uHz: hazeUniform, uEnv: { value: 0 }, uT: { value: 0 }, uEcl: { value: 0 }, uSk: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDisc: { value: .999 }, uAur: { value: 0 }, uStar: { value: 0 }, uCov: { value: 1 }, uPl: { value: new THREE.Vector4(0, 1, 0, 0) }, uPc: { value: new THREE.Vector3() } },
     vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `varying vec3 vD;uniform float uEnv,uT,uDisc,uAur,uStar,uCov;uniform vec4 uPl;uniform vec3 uPc;uniform vec3 uSk[6];${NOISE}${HAZE}
+    fragmentShader: `varying vec3 vD;uniform float uEnv,uT,uEcl,uDisc,uAur,uStar,uCov;uniform vec4 uPl;uniform vec3 uPc;uniform vec3 uSk[6];${NOISE}${HAZE}
     void main(){vec3 d=normalize(vD);vec3 c=haze(d);float s=max(dot(d,SUN_VIS),0.);
       float y=max(d.y,.0);vec2 p=d.xz/(y+.16);float n=fbm(p*1.1+uT*.006),n2=fbm(p*2.7-uT*.01+n*1.6);float cl=smoothstep(.38,.78,n*.65+n2*.45);
       vec3 lit=mix(uSk[0],uSk[1],pow(s,5.)*(1.-n2*.6))+uSk[5]*(1.-n);
@@ -176,6 +180,7 @@ export function makeSky() {
       float disc=smoothstep(uDisc,uDisc+(1.-uDisc)*.29,s);if(uAur>.5)disc*=.22+.10*vn(d.xy*420.);c+=uSk[3]*(disc*22.*(1.-cl*k*.55)+pow(s,350.)*mix(3.,.5,uAur)+pow(s,60.)*mix(.55,.12,uAur));
       // war glow along the horizon
       float a=atan(d.x,d.z+1e-5);float g=pow(max(1.-abs(d.y-.01)*9.,0.),2.);c+=uSk[4]*g*(.15+.35*vn(vec2(a*6.,uT*.25)))*(.4+.6*vn(vec2(a*17.,uT*1.3)));
+      if(uEcl>0.){float r=acos(clamp(dot(d,SUN_VIS),-1.,1.))/uEcl;vec2 q=normalize(vec2(d.y-SUN_VIS.y,d.x*SUN_VIS.z-d.z*SUN_VIS.x)+1e-5);c*=smoothstep(.985,1.01,r);float fl=.55+.75*vn(q*4.+vec2(uT*.35,9.))+.5*vn(q*11.+vec2(3.,uT*.6));c+=step(1.,r)*(vec3(9.,2.2,.5)*smoothstep(1.1,1.,r)+vec3(2.6,.32,.05)*fl*pow(max(0.,1.-(r-1.)/(1.6*fl)),3.));}
       if(uEnv>.5){if(d.y<0.)c=mix(c,vec3(.05,.04,.035),smoothstep(0.,-.15,d.y));c=min(c,vec3(14.));
         // softbox cards so painted armour and chrome always have something to reflect
         c+=vec3(.55,.8,1.3)*1.5*smoothstep(.08,.0,abs(d.y-.42))*smoothstep(.35,.6,dot(normalize(d.xz+1e-4),normalize(vec2(.45,-.85))));
