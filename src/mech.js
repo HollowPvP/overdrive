@@ -219,6 +219,9 @@ export const PAINTS = {
   dune: { name: 'Dune', c: { bone: [[.60, .42, .22], .55, .08], bone2: [[.20, .12, .07], .5, .1], orange: [[.10, .36, .42], .4, .2] } },
   jade: { name: 'Jade', c: { bone: [[.10, .34, .20], .3, .2], bone2: [[.72, .70, .60], .4, .08], orange: [[.80, .58, .20], .25, 1] } },
   hellforged: { name: 'Hellforged', c: { bone: [[.030, .028, .034], .26, .85], bone2: [[.30, .018, .010], .3, .5], orange: [[1, .26, .03], .3, .2] } },
+  veteran: { name: 'Veteran', c: { bone: [[.15, .17, .09], .62, .12], bone2: [[.07, .075, .06], .55, .3], orange: [[.88, .80, .62], .5, .1] } },
+  aurora: { name: 'Aurora', c: { bone: [[.02, .34, .42], .16, .9], bone2: [[.36, .06, .46], .2, .9], orange: [[.25, 1, .62], .25, .5] } },
+  apex: { name: 'Apex', c: { bone: [[.018, .018, .02], .12, 1], bone2: [[.92, .92, .95], .16, .3], orange: [[1, .03, .06], .2, .4] } },
   gold: { name: 'Sovereign', c: { bone: [[.90, .56, .16], .17, 1], bone2: [[.045, .04, .04], .3, .6], orange: [[.80, .80, .78], .15, 1] } },
 };
 const enc = c => c.map(v => Math.min(255, Math.round(Math.sqrt(v) * 255))), H16 = v => typeof Float16Array !== 'undefined' ? v : THREE.DataUtils.toHalfFloat(v); // three stores half floats as Float16Array where the browser has it

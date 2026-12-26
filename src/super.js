@@ -1,5 +1,6 @@
 // Superweapons and the cinematic attack system that drives them. An attack is a timeline run by an actor (the pilot or the
 // co-op partner): it poses the machine, borrows a little of the camera, light and time, and never takes the controls away.
+import { ultimate } from './mastery.js';
 import * as THREE from 'three';
 import { G, clamp, lerp, damp, rand, wrapPi, smooth, pick } from './ctx.js';
 import { NOISE } from './shaders.js';
@@ -53,8 +54,8 @@ export class Supers {
   stopAll() { for (const r of this.runs) r.end?.(true); this.runs = []; this.slashes = []; this.later = []; this.blades = []; this.hist = []; for (const m of [...this.sp, ...this.bl, this.beam, this.orb, this.lance, this.ribbon]) m.visible = false; this.ph.count = 0; this.cam.dist = this.cam.up = this.cam.side = this.cam.fov = 0; this.dark = 0; if (G.gfx) G.gfx.u.dark = 0; G.audio?.stopLoop('starbeam'); for (const a of [G.me, ...(G.co?.allies || [])]) if (a?.mech) a.mech.pose = null; }
   get busy() { return this.runs.some(r => r.A === G.me && r.lock > r.t); }
   // ---- input ----
-  get mine() { return FRAMES[G.me.mech.frame].sp; }
-  use(id) { const S = SUPERS[id], P = G.me; if (this.busy) return false; const seed = Math.random(); if (P.grap) P.endGrapple(false); G.net?.emit(['su', id, Math.round(seed * 1e4) / 1e4]); this.start(id, P, seed); G.net?.charged(G.net.id); G.hud.toast(S.name, id === 'cleft' ? 'DESCENDING EDGE' : '', 'sup'); G.game.stats.supers = (G.game.stats.supers || 0) + 1; return true; }
+  get mine() { const f = G.me.mech.frame; return ultimate(f, FRAMES[f].sp); }
+  use(id) { const S = SUPERS[id], P = G.me; if (this.busy) return false; const seed = Math.random(); if (P.grap) P.endGrapple(false); G.net?.emit(['su', id, Math.round(seed * 1e4) / 1e4]); this.start(id, P, seed); if (G.net) { G.net.charged(G.net.id); if (G.S.share) { G.net.emit(['bn', 12 * G.S.share]); for (const s of G.net.mates) if (s.ally.brain) s.ally.brain.ult += 12 * G.S.share; } } G.hud.toast(S.name, id === 'cleft' ? 'DESCENDING EDGE' : '', 'sup'); G.game.stats.supers = (G.game.stats.supers || 0) + 1; return true; }
   start(id, A, seed = Math.random()) { const r = { id, A, t: 0, me: A === G.me, od: A.odT > 0, ev: [], seed, pose: { w: 0, tw: 0, pit: 0, cr: 0, y: [null, null], p: [0, 0], arm: [0, 0] } }; this['s_' + id](r); r.ev.sort((a, b) => a[0] - b[0]); this.runs = this.runs.filter(o => !(o.A === A && o.lock)); this.runs.push(r); return r; }
   // ---- shared cinematic verbs ----
   stop(s) { if (!G.net) G.fx.hitstop = Math.max(G.fx.hitstop, s); }

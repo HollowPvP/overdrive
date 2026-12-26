@@ -1,5 +1,6 @@
 // Earned paint. Everything is derived from the saved service record, so old records count too.
 import { G } from './ctx.js';
+import { best } from './mastery.js';
 export const UNLOCKS = {
   dune: { kind: 'Paint', name: 'Dune', need: 'Destroy 100 machines', p: r => [r.tk || 0, 100] },
   jade: { kind: 'Paint', name: 'Jade', need: 'Destroy 250 machines', p: r => [r.tk || 0, 250] },
@@ -12,6 +13,9 @@ export const UNLOCKS = {
   verdigris: { kind: 'Paint', name: 'Verdigris', need: 'Destroy 3 different bosses', p: r => [r.vesper ? 3 : Object.values(r.slain || {}).filter(n => n > 0).length, 3] },
   chrome: { kind: 'Paint', name: 'Mirror', need: 'Reach wave 15', p: r => [r.wave || 0, 15] },
   hellforged: { kind: 'Paint', name: 'Hellforged', need: 'Destroy Abaddon, who comes on wave 25', p: r => [r.slain?.abaddon || 0, 1] },
+  veteran: { kind: 'Paint', name: 'Veteran', need: 'Mastery 4 with any mech', p: r => [best(r), 4] },
+  aurora: { kind: 'Paint', name: 'Aurora', need: 'Mastery 9 with any mech', p: r => [best(r), 9] },
+  apex: { kind: 'Paint', name: 'Apex', need: 'Mastery 10 with any mech', p: r => [best(r), 10] },
   gold: { kind: 'Paint', name: 'Sovereign', need: 'Score 250,000 in one run', p: r => [r.score || 0, 250000] },
 };
 export const has = id => { const u = UNLOCKS[id]; if (!u) return true; const [a, b] = u.p(G.game?.rec || {}); return a >= b; };
