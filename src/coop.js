@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, rand, pick, diff } from './ctx.js';
 import { Link, CODE, coopReady } from './net.js';
 import { Mech, FRAMES, PAINTS, ARMW, SHW } from './mech.js';
+import { offer, valid } from './routes.js';
+import { chosen } from './danger.js';
 import { THEMES } from './shaders.js';
 import { ARENA } from './mapkit.js';
 import { T } from './particles.js';
@@ -14,7 +16,7 @@ import { LINE } from './mods.js';
 import { breach } from './boss.js';
 import { CORES, reseal } from './bosses.js';
 import { Brain, NAMES, TINT } from './bots.js';
-const $ = i => document.getElementById(i), VER = 12, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
+const $ = i => document.getElementById(i), VER = 13, way = m => Array.isArray(m[1]) && m[1].length === 2 && m[1].every(valid) && Array.isArray(m[3]), r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
 const ST = ['move', 'wind', 'fire', 'lunge', 'back', 'stomp', 'main', 'in', 'out'], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3();
 // thruster and marker colours by seat
 const HUE = [[2.3, 1.1, .2], [.3, 2.3, .55], [.3, 1.4, 3], [2.6, .4, 1.3]].map(c => new THREE.Color(...c));
@@ -104,7 +106,7 @@ export class Coop {
     const row = (n, f, rdy, s) => { const d = el('div'), a = el('span', n), m = el(this.host && s?.bot ? 'button' : 'b', FRAMES[f].name); if (rdy) a.append(el('em', 'Ready')); if (s?.bot) a.append(el('em', 'Bot')); d.append(a, m); if (this.host && s?.bot) { m.title = 'Change this bot\'s mech'; m.onclick = () => this.swapBot(s); const x = el('button', 'Remove', 'rm'); x.setAttribute('aria-label', 'Remove ' + n); x.onclick = () => this.kick(s); d.append(x); } box.append(d); };
     const all = [[this.id, (me.name || 'You') + (me.name ? ' (you)' : ''), me.frame, this.ready === 'go'], ...this.mates.map(s => [s.id, s.name, s.frame, s.ready === 'go', s])].sort((a, b) => a[0] - b[0]); for (const [, ...r] of all) row(...r); for (let i = all.length; i < 4; i++) box.append(el('div', 'Open seat', 'open'));
     const full = this.mates.length > 2; $('c-inv').hidden = !this.host || full; $('c-bot').hidden = !this.host || full; $('c-show').textContent = this.code || '······'; $('c-copy').disabled = !this.code; if (!keep) $('c-copy').textContent = 'Copy invite link'; $('c-note').textContent = this.note || (this.code ? 'Send friends the link, or read them this code. Keep this page open.' : 'Getting a code');
-    const d = this.host ? diff() : this.df; $('c-info').textContent = `${['Recruit', 'Standard', 'Nightmare'][d] || 'Standard'} difficulty. ${this.host ? 'Your setting is used.' : 'The host picks this.'}`; this.label(); if (!keep) this.invite();
+    const d = this.host ? diff() : this.df; $('c-info').textContent = `${['Recruit', 'Standard', 'Nightmare'][d] || 'Standard'} difficulty${this.host && chosen() ? ', danger ' + chosen() : ''}. ${this.host ? 'Your setting is used.' : 'The host picks this.'}`; this.label(); if (!keep) this.invite();
   }
   // back from choosing a mech: tell the others
   picked() { if (!this.linked) { this.lobby(); return; } this.hello(); this.room(); }
@@ -112,15 +114,16 @@ export class Coop {
   // everybody must say yes before a run starts, or before leaving the upgrade screen; the host counts
   pledge(k) { if (this.ready === k || k === 'go' && !this.mates.length) return; this.ready = k; this.emit(['rdy', k]); if (k === 'go') G.input.lock(); this.label(); if (G.ui.cur === 'coop') this.room(true); this.check(); }
   check() {
-    const k = this.ready; if (!this.host || k === null || !this.people.every(s => s.ready === k)) return; if (k === 'go') { this.clearReady(); this.launch(); } else if (G.state === 'upgrade' && G.ui.cur === 'cowait') { this.clearReady(); if (G.game.wave % 5) { this.emit(['res']); this.flush(); G.ui.resume(); } else { const id = G.ui.nextMap(), s = Math.random() * 233280 | 0; this.emit(['hop', id, s]); this.flush(); this.hop(id, s); } }
+    const k = this.ready; if (!this.host || k === null || !this.people.every(s => s.ready === k)) return; if (k === 'go') { this.clearReady(); this.launch(); } else if (G.state === 'upgrade' && G.ui.cur === 'cowait') { this.clearReady(); if (G.game.wave % 5) { this.emit(['res']); this.flush(); G.ui.resume(); } else { this.leap('hop'); G.ui.resume(); this.leapt(); } }
   }
   clearReady() { this.ready = null; for (const s of this.mates) s.ready = null; }
   // every machine travels to the next battlefield; the fight starts once all have arrived
-  hop(id, s) { G.ui.resume(); G.sunder.start(id, s); }
-  launch() { this.uninvite(); G.ui.travel(); const s = G.settings, o = { arena: s.arena, diff: diff(), wave: G.startWave || 1 }; this.roster(); this.emit(['start', o]); this.flush(); this.begin(o); }
+  leap(k) { const L = this.lp = [offer(), Math.random() * 233280 | 0, G.sunder.aim()]; this.emit([k, ...L]); this.flush(); }
+  leapt() { G.sunder.start(...this.lp); }
+  launch() { this.uninvite(); G.ui.travel(); const s = G.settings, o = { arena: s.arena, dl: chosen(), diff: diff(), wave: G.startWave || 1 }; this.roster(); this.emit(['start', o]); this.flush(); this.begin(o); }
   spot(id) { return [-8, 8, -24, 24][id] ?? 0; }
   async begin(o) {
-    this.loading = true; this.diff = [0, 1, 2].includes(o.diff) ? o.diff : 1; for (const s of this.people) s.in = false; G.audio.resume(); G.input.free = false; if (!G.bot) G.input.lock(); if (own(THEMES, o.arena) && G.world.kind !== o.arena) await G.ui.arena(o.arena); if (!this.linked) { this.loading = false; return; }
+    this.loading = true; this.dl = clamp(o.dl | 0, 0, 10); this.diff = [0, 1, 2].includes(o.diff) ? o.diff : 1; for (const s of this.people) s.in = false; G.audio.resume(); G.input.free = false; if (!G.bot) G.input.lock(); if (own(THEMES, o.arena) && G.world.kind !== o.arena) await G.ui.arena(o.arena); if (!this.linked) { this.loading = false; return; }
     G.net = this; this.x = this.spot(this.id); this.rv = 0; this.rt = -1; this.wipe = 0; this.dmg.clear(); this.pulls.clear(); this.left = 0; this.pings = []; this.ts = [0, 0, 0, 0]; this.last = {}; this.fuT = 0;
     for (const s of this.mates) { const a = s.ally, m = a.mech; a.reset(this.spot(s.id)); a.ts = [0, 0, 0, 0]; m.rig.root.visible = true; m.setPaint(s.paint); m.setFrame(s.frame); m.setWeapons([...a.arms], [...a.pods]); a.brain = null; }
     if (this.host) this.tap(); G.ui.launch(clamp(num(o.wave) | 0, 1, 199)); if (this.host) { for (const s of this.mates) if (s.bot) this.wake(s); this.emitProps(); } this.loading = false; this.emit(['in']);
@@ -255,8 +258,12 @@ const ON = {
   start: guestOnly((c, m) => { c.clearReady(); c.eseq = -1; for (const a of c.allies) a.seq = -1; c.begin(m[1] || {}); }),
   in(c, m, A) { A.in = true; },
   cain: guestOnly((c, m) => { if (m[1] === 'half') G.story.cain({ n0: num(m[2]) }, 'half'); }),
-  sun: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.game.endless) G.sunder.start(m[1], num(m[2])); }),
-  hop: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.state === 'upgrade') { c.clearReady(); c.hop(m[1], num(m[2])); } }),
+  sun: guestOnly((c, m) => { if (way(m) && G.game.endless) G.sunder.start(m[1], num(m[2]), m[3].map(num)); }),
+  hop: guestOnly((c, m) => { if (way(m) && G.state === 'upgrade') { c.clearReady(); G.ui.resume(); G.sunder.start(m[1], num(m[2]), m[3].map(num)); } }),
+  pit(c, m, A) { if (c.host && (m[1] === 0 || m[1] === 1)) { c.emit(['pv', A.id, m[1]]); G.sunder.vote(A.id, m[1], A.name); } },
+  pv: guestOnly((c, m) => { if (m[1] !== c.id && (m[2] === 0 || m[2] === 1) && G.sunder.on) G.sunder.vote(num(m[1]), m[2], m[1] === 0 ? c.seat(0)?.name : c.seat(m[1])?.name); }),
+  fall: guestOnly(() => { if (G.sunder.stage === 'quake') G.sunder.open(); G.sunder.drop(); }),
+  go: guestOnly((c, m) => { if (m[1] === 0 || m[1] === 1) G.sunder.pickd = m[1]; }),
   br(c, m) { const s = G.world.structs.find(s => s.id === m[1]); if (s?.small) G.world.ruins.burst(s, { x: clamp(num(m[2]), -1, 1), z: clamp(num(m[3]), -1, 1) }, true); },
   // host to guest
   f: guestOnly((c, m) => { const [, id, ...a] = m; if (!own(FXT, id)) return; const [o, k] = FXT[id](); if (id === 'sk') a[0] = V(a[0]).clone(); if ((id === 'at' || id === 'pl' || id === 'lo') && typeof a[0] !== 'string') return; o[k](...a); }),

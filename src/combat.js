@@ -5,6 +5,7 @@ import { energy } from './materials.js';
 import { T } from './particles.js';
 import { ARMW, FRAMES } from './mech.js';
 import { SUPERS } from './super.js';
+import { hit as evoHit } from './evo.js';
 import { PRI, ALT, BEH, fresh, tick, edge, chill, draw, prism, hole, boom } from './mods.js';
 export const WEAPONS = {
   vulcan: { name: 'VULCAN CANNON', short: 'VULCAN', tag: 'XM-90 ROTARY', mag: 160, reload: 1.35, desc: 'Six-barrel rotary. Spins up into a wall of tracer.', dps: 5, rng: 3, pow: 2 },
@@ -64,7 +65,7 @@ export class Combat {
   reload(q) { const w = G.player.arms[q], W = WEAPONS[w], s = this.arm[q][w]; if (!W.mag || s.rl > 0 || s.ammo >= this.magOf(w)) return; s.rl = W.reload; if (!W.shell) G.audio.play('reload', .6); }
   recoil(q, k, torso = 0) { const m = G.player.mech; m.rec[q].kick(k); m.torsoKick.kick(torso); }
   // what this mech is good and bad at, and the augments that depend on the target
-  edge(e, o) { const S = G.S, P = G.player; let k = edge(e, o, o.w === 'blade' || o.w === 'disc' ? S.melee : 1); if (S.painted && e.markT > G.time) k *= 1 + .3 * S.painted; if (S.sky && !P.ground) k *= 1 + .3 * S.sky; if (S.sniper && !o.own && !SUPERS[o.w]) k *= this.reach(P.center.distanceTo(e.c)); return k; }
+  edge(e, o) { const S = G.S, P = G.player; let k = edge(e, o, o.w === 'blade' || o.w === 'disc' ? S.melee : 1); if (S.painted && e.markT > G.time) k *= 1 + .3 * S.painted; if (S.sky && !P.ground) k *= 1 + .3 * S.sky; if (S.sniper && !o.own && !SUPERS[o.w]) k *= this.reach(P.center.distanceTo(e.c)); return k * evoHit(e, o); }
   reach(d) { return d < 45 ? lerp(.65, 1, clamp((d - 18) / 27, 0, 1)) : lerp(1, 1.5, clamp((d - 45) / 55, 0, 1)); }
   dm(d, crit = 0) { const S = G.S; return d * S.dmg * (G.net ? 1 + .1 * G.net.aura[0] : 1) * (G.player.odT > 0 ? S.odDmg : 1); }
   f_vulcan(q, s, down, dt, rate, od) {

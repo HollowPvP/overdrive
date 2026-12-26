@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OVERDRIVE</title>
-<meta name="claude:search" content="OVERDRIVE is a fast third-person 3D mech survival shooter that runs in the browser. Pilot a jet-boosted combat mech across fourteen destructible battlefields, from an open ocean to an orbital station, fight escalating waves of war machines, six very different bosses and Abaddon, a giant with four health bars who climbs out of the ground on wave 25, pick upgrades between waves that can rebuild your guns into something else, and charge an ultimate that leaves you in Overdrive. Play alone, with bot pilots or with up to four friends in co-op, face blackout and horde rounds, and carry on into an endless mode with several bosses at once. Five mechs from blademaster to artillery, each with two attacks, an ultimate and mastery levels to earn, unlockable paint, an online leaderboard and photo mode. Keyboard and mouse or a controller. Similar in spirit to Armored Core, DOOM Eternal and roguelite arena shooters.">
+<meta name="claude:search" content="OVERDRIVE is a fast third-person 3D mech survival shooter that runs in the browser. Pilot a jet-boosted combat mech across fourteen destructible battlefields, from an open ocean to an orbital station, fight escalating waves of war machines, six very different bosses and Abaddon, a giant with four health bars who climbs out of the ground on wave 25, pick upgrades between waves that can rebuild your guns into something else, duel Cain, a rival mech who invades every stage, choose between two pits to decide where you fight next, and charge an ultimate that leaves you in Overdrive. Play alone, with bot pilots or with up to four friends in co-op, face blackout and horde rounds, carry on into an endless mode with several bosses at once, and climb ten danger levels. Five mechs from blademaster to artillery, each with two attacks, an ultimate and mastery levels to earn, unlockable paint, an online leaderboard and photo mode. Keyboard and mouse or a controller. Similar in spirit to Armored Core, DOOM Eternal and roguelite arena shooters.">
 <meta name="theme-color" content="#0a0908">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 4h24v24H4z' fill='%23110f0d'/%3E%3Cpath d='M9 23 16 8l7 15h-5l-2-5-2 5z' fill='%23ff7a2e'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./src/style.css">
@@ -21,6 +21,7 @@
   <section id="h-sup"><p><kbd id="sp-k">R</kbd><b id="sp-b"></b><em id="sp-t"></em></p><div class="odbar"><i id="sp-i"></i></div></section>
   <section id="h-wpn"><div class="w" id="w1"><kbd>LMB</kbd><div><b></b><div class="bar"><i></i></div></div><span></span></div><div class="w" id="w2"><kbd>RMB</kbd><div><b></b><div class="bar"><i></i></div></div><span></span></div></section>
   <div id="toast"><h2></h2><p></p></div>
+  <div id="pits" hidden><div></div><div></div></div>
   <div id="radio" hidden><b></b><i></i><p></p></div>
   <div id="ticks"></div>
   <div id="hint"></div>
@@ -29,7 +30,7 @@
 <div id="cine"><p id="ci-skip"></p><div><h2 id="ci-name"></h2><p id="ci-sub"></p></div></div>
 <div id="load" class="scr on"><div class="ld"><h1>OVERDRIVE</h1><div class="lbar"><i id="lb"></i></div><p id="lt">Starting renderer</p><p id="ls"></p></div></div>
 <div id="menu" class="scr"><div class="m-left"><h1>OVER<br>DRIVE</h1><p class="sub">The line broke at dawn. You are what is left of it.</p><nav><button id="b-play" class="pri">Deploy</button><button id="b-coop" hidden>Co-op</button><button id="b-top">Leaderboards</button><button id="b-set">Settings</button></nav></div><div class="m-foot"><span id="m-best"></span><span class="keys" id="keys"></span></div></div>
-<div id="hangar" class="scr"><div class="panel left"><h2>Choose your mech</h2><div id="tabs" class="seg"></div><div id="slots"></div><div class="btns"><button class="pri" id="hg-play">Deploy</button><button data-back>Back</button></div></div></div>
+<div id="hangar" class="scr"><div class="panel left"><h2>Choose your mech</h2><div id="tabs" class="seg"></div><div id="slots"></div><div id="dang"></div><div class="btns"><button class="pri" id="hg-play">Deploy</button><button data-back>Back</button></div></div></div>
 <div id="photo" class="scr"><div id="ph-flash"></div><p><b id="ph-f">No filter</b><span id="ph-k"></span></p></div>
 <div id="settings" class="scr dim"><div class="panel mid"><h2>Settings</h2><div id="opts"></div><div class="btns"><button class="pri" data-back>Done</button></div></div></div>
 <div id="top" class="scr dim"><div class="panel mid"><h2>Leaderboards</h2><div class="seg"><button id="t-all">Everyone</button><button id="t-me">Your runs</button></div><div id="t-rows"></div><div id="t-mine" hidden><h3>Personal bests</h3><div id="recs" class="stats"></div><h3>Paint unlocks</h3><div id="unl"></div></div><div class="btns"><button class="pri" data-back>Back</button></div></div></div>

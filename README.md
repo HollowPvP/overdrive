@@ -20,7 +20,10 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 - Rounds grow without end: more machines each time, and more of them on the field at once. They lead their shots, so flying a steady circle gets you hit.
 - Blackout rounds cut the power and switch you to night vision. Horde rounds send a swarm of one kind of machine. Finishing either earns a free upgrade.
 - Support machines change what you shoot first: Warden (a shield dome over the others), Mender (repairs them), Stalker (a laser sniper) and Brood (a flying hangar full of mites). They live in `src/foes3.js`.
-- After every boss wave, and every five levels in endless mode, the arena breaks apart and everyone falls into the next map (`src/sunder.js`).
+- After every boss wave, and every five levels in endless mode, two pits open (`src/sunder.js`). Each shows its battlefield, a twist and a reward (`src/routes.js`). Jump into the one you want; in co-op the most jumps win.
+- The story: you fly for the Line, the last defenders, against Abaddon's Legion. Cain, a pilot who went over to the Legion, invades on the round before every boss, learns a new attack each time, and speaks through the browser's own voices (`src/rival.js`, `src/story.js`). Voices can be turned off in Settings.
+- Evolutions: ten pairs of upgrades, two for each mech, combine into a new way to fight (`src/evo.js`). Cards show what they are part of.
+- Danger levels 1 to 10, chosen on the Deploy screen (`src/danger.js`). Beating Abaddon opens the next one, and each adds a rule on top of the last.
 - Endless mode after Abaddon: no more rounds, the threat level climbs every 45 seconds, and bosses arrive at random, up to four at once. Press E to buy upgrades with salvage while you fight. Any boss still alive follows you between maps.
 - Mech Mastery (`src/mastery.js`): each mech earns its own experience and unlocks starting weapons, a second ultimate, paint and starting salvage over ten levels.
 - A boss every fifth wave, never alone, drawn from six in a shuffled order: Moloch the walking fortress, Vesper the strike carrier, Ixion, Asura, Seraph and Typhon. They live in `src/bosses.js`.
