@@ -2,18 +2,18 @@ import * as THREE from 'three';
 import { addMood, NOISE, WET, iceUniform } from './shaders.js';
 export const energy = { value: new THREE.Color(.25, 1.5, 2.6) };   // pilot energy colour
 export const uCut = { value: new THREE.Vector3(0, 0, -1) };        // view-space pilot position: scenery between camera and mech dithers away
-export const uTime = { value: 0 };
-export function uber(tex, { scale = .25, instanced = false, windows = false, env = 1, glow = energy } = {}) {
+export const uTime = { value: 0 }, uCT = { value: 0 }; // uCT never wraps: cut edges remember when they were made
+export function uber(tex, { scale = .25, instanced = false, windows = false, env = 1, glow = energy, cut = false, seam = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, normalMap: tex.normal, envMapIntensity: env });
   m.normalMap.repeat.set(1, 1);
   m.onBeforeCompile = sh => {
-    addMood(sh); sh.uniforms.uDetail = { value: tex.detail }; sh.uniforms.uEnergy = glow; sh.uniforms.uT = uTime; sh.uniforms.uCut = uCut; sh.uniforms.uI = iceUniform;
+    addMood(sh); sh.uniforms.uDetail = { value: tex.detail }; sh.uniforms.uEnergy = glow; sh.uniforms.uT = uTime; sh.uniforms.uCut = uCut; sh.uniforms.uI = iceUniform; if (seam) sh.uniforms.uSeam = seam; if (cut) sh.uniforms.uCT = uCT;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aMat; attribute vec4 aCol; varying vec4 vMat; varying vec3 vCol; ${instanced ? 'attribute vec4 iFx; varying vec4 vFx;' : 'varying vec3 vWp;'}`)
+      attribute vec4 aMat; attribute vec4 aCol; varying vec4 vMat; varying vec3 vCol; ${instanced ? 'attribute vec4 iFx; varying vec4 vFx;' : 'varying vec3 vWp;'} ${cut ? 'attribute vec4 aCut; varying vec4 vCut;' : ''} ${seam ? 'varying vec3 vLp;' : ''}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
-      vNormalMapUv=uv*${scale.toFixed(4)}; vMat=aMat; vCol=aCol.rgb*aCol.rgb; ${instanced ? 'vFx=iFx; vNormalMapUv+=iFx.w;' : 'vWp=(modelMatrix*vec4(position,1.)).xyz;'}`);
+      vNormalMapUv=uv*${scale.toFixed(4)}; vMat=aMat; vCol=aCol.rgb*aCol.rgb; ${instanced ? 'vFx=iFx; vNormalMapUv+=iFx.w;' : 'vWp=(modelMatrix*vec4(position,1.)).xyz;'} ${cut ? 'vCut=aCut;' : ''} ${seam ? 'vLp=(instanceMatrix*vec4(position,1.)).xyz;' : ''}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uDetail; uniform vec3 uEnergy; uniform float uT; varying vec4 vMat; varying vec3 vCol; uniform vec3 uCut; uniform float uI; float gSn=0.; ${instanced ? 'varying vec4 vFx;' : 'varying vec3 vWp;'} float gWear; ${NOISE}`)
+      uniform sampler2D uDetail; uniform vec3 uEnergy; uniform float uT; varying vec4 vMat; varying vec3 vCol; uniform vec3 uCut; uniform float uI; float gSn=0.; ${instanced ? 'varying vec4 vFx;' : 'varying vec3 vWp;'} ${cut ? 'varying vec4 vCut;uniform float uCT;' : ''} ${seam ? 'varying vec3 vLp;uniform float uSeam;' : ''} float gWear; ${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       ${instanced ? '' : `{vec3 vp=-vViewPosition; float cl=dot(uCut,uCut), ct=dot(vp,uCut)/cl; if(ct<.86&&cl>4.){float cd=length(vp-uCut*max(ct,0.)); float k=smoothstep(1.4,4.2,cd)+smoothstep(.62,.86,ct);
         if(k<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}}`}
@@ -34,11 +34,17 @@ export function uber(tex, { scale = .25, instanced = false, windows = false, env
       ${instanced ? `float eg=vMat.z<0.?1.:vFx.z; totalEmissiveRadiance+=(vMat.z<0.?uEnergy:vCol)*em*eg;
         totalEmissiveRadiance+=vec3(1.,.82,.62)*vFx.x*(.35+gWear);
         totalEmissiveRadiance+=vec3(3.,.5,.06)*clamp(vFx.y,0.,2.)*smoothstep(.53,.60,det2.g)*smoothstep(.66,.60,det2.g)*(.7+.3*sin(uT*17.+vFx.w*50.));`
+        : cut ? `float off=vCut.y>0.?uCT-vCut.y:vCut.w<0.&&vCut.w>-9e3?uCT+vCut.w:-1.;totalEmissiveRadiance+=vCol*em*(off<0.?1.:off<1.7?step(.45+off*.2,vn(vec2(off*15.,vCol.g*9.)))*1.3:.03);` // the power fails
         : 'totalEmissiveRadiance+=vCol*em;'}
+      ${seam ? `if(uSeam>.01){float gr=smoothstep(.42,.22,det.r)*step(em,.01);float fl=pow(.5+.5*sin(vLp.y*1.9-uT*11.+det2.g*7.),4.);totalEmissiveRadiance+=uEnergy*uSeam*(gr*(.03+.75*fl)+edge*(.004+.03*fl)*step(em,.01));}` : ''}
+      ${cut ? `for(int i=0;i<2;i++){float cd=i==0?vCut.x:vCut.z,ct=uCT-(i==0?vCut.y:vCut.w);if(ct>=0.&&ct<45.&&abs(cd)<3.){ // molten edge: white-hot when fresh, then cooling to scorched metal
+        float n1=vn(vNormalMapUv*140.+vec2(ct*.4,0.)),hh=exp(-ct*.30),ad=abs(cd)+(n1-.5)*.4;float cp=1.-smoothstep(.0,.02,abs(cd));float ln=smoothstep(.22+.7*hh,0.,ad);
+        float k=mix(ln,.12+.88*smoothstep(.62,.25,abs(n1-.5)*2.+ct*.045),cp*(1.-.8*smoothstep(0.,7.,ct)));float ht=hh*k;vec3 hc=mix(vec3(1.,.16,.02),vec3(1.,.60,.22),smoothstep(.2,.85,ht))*ht*6.+vec3(1.5,.5,3.)*2.*exp(-ct*2.2)*k;
+        diffuseColor.rgb*=mix(1.,.25,smoothstep(1.3,.0,ad)*(1.-cp*.5));totalEmissiveRadiance+=hc;}}` : ''}
       ${windows ? `{vec2 wu=vNormalMapUv*${(1 / scale).toFixed(3)}*vec2(.16,.24);vec2 wi=floor(wu),wf=fract(wu);float on=step(.86,h21(wi))*step(.35,vn(wi*.13+3.));
         float ms=step(abs(normalize(vNormal).y),2.);totalEmissiveRadiance+=mix(vec3(1.7,.75,.25),vec3(.5,.9,1.3),step(.93,h21(wi+5.)))*on*step(.2,wf.x)*step(wf.x,.8)*step(.3,wf.y)*step(wf.y,.7)*1.4*(1.-step(.01,em));}` : ''}`);
   };
-  m.customProgramCacheKey = () => `uber${scale}${instanced}${windows}`;
+  m.customProgramCacheKey = () => `uber${scale}${instanced}${windows}${cut}${!!seam}`;
   return m;
 }
 export function floorMaterial(tex) {
@@ -50,6 +56,7 @@ export function floorMaterial(tex) {
       uniform sampler2D uDetail; uniform float uI; varying vec2 vW; float gWet,gDrift=0.; ${NOISE}${WET}
       float bx(vec2 p,vec2 b){vec2 d=abs(p)-b;return max(d.x,d.y);}`)
       .replace('#include <color_fragment>', `
+      if(uI>.5&&vW.y>198.5)discard; // open sea
       vec4 det=texture2D(uDetail,vNormalMapUv); vec4 det2=texture2D(uDetail,vNormalMapUv*.31+.2);
       gWet=wetness(vW); float gr=mix(det.g,det2.g,.5);
       vec3 col=vec3(.155,.148,.14)*(det.r*2.)*mix(1.25,.55,smoothstep(.62,.3,gr))*(.85+.3*det.a);

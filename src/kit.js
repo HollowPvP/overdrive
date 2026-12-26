@@ -35,7 +35,7 @@ const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3
 
 export class Kit {
   constructor() {
-    this.P = []; this.N = []; this.U = []; this.C = []; this.M = [];
+    this.P = []; this.N = []; this.U = []; this.C = []; this.M = []; this.S = [];
     this.m = new THREE.Matrix4(); this.base = new THREE.Matrix4(); this.stack = [];
     this.set('steel'); this.def = null;
   }
@@ -64,6 +64,7 @@ export class Kit {
   _quad(a, b, c, d, e, na, nb, nc, nd) { this._tri(a, b, c, e, na, nb, nc); this._tri(a, c, d, e, na, nc, nd); }
   // extruded polygon (XY profile, Z depth) with chamfered rims
   plate(prof, d, b = .05, edges) {
+    this.S.push(this.P.length / 3);
     let area = 0; const n = prof.length;
     for (let i = 0; i < n; i++) { const p = prof[i], q = prof[(i + 1) % n]; area += p[0] * q[1] - q[0] * p[1]; }
     if (area < 0) { prof = prof.slice().reverse(); edges = null; }
@@ -98,11 +99,13 @@ export class Kit {
   }
   // plain unchamfered box, for tiny or distant pieces
   cube(w, h, d) {
+    this.S.push(this.P.length / 3);
     const x = w / 2, y = h / 2, z = d / 2, v = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z], [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
     for (const [a, b, c, e] of [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]]) this._quad(v[a], v[b], v[c], v[e], 0); return this;
   }
   // surface of revolution about Y; profile [[r,y,edge?],...] bottom to top
   lathe(pr, seg = 16, a0 = 0, a1 = Math.PI * 2) {
+    this.S.push(this.P.length / 3);
     for (let i = 0; i < pr.length - 1; i++) {
       const [r0, y0] = pr[i], [r1, y1, ed = 0] = pr[i + 1]; const dy = y1 - y0, dr = r1 - r0, l = Math.hypot(dy, dr) || 1, nr = dy / l, ny = -dr / l;
       for (let s = 0; s < seg; s++) {
@@ -117,6 +120,7 @@ export class Kit {
   nozzle(r0, r1, h, th = .08, seg = 16) { const y = h / 2; return this.lathe([[0, -y], [r0, -y], [r1, y], [r1 - th, y, 1], [r0 * .7, -y * .4], [0, -y * .4]], seg); }
   ring(r, th, h, seg = 20) { const y = h / 2; return this.lathe([[r - th, -y], [r, -y, 1], [r, y], [r - th, y, 1], [r - th, -y]], seg); }
   tube(pts, r, seg = 7, sub = 5) {
+    this.S.push(this.P.length / 3);
     const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .35); const n = (pts.length - 1) * sub, fr = cv.computeFrenetFrames(n), R = [];
     for (let i = 0; i <= n; i++) { const p = cv.getPointAt(i / n), N = fr.normals[i], B = fr.binormals[i], row = []; for (let s = 0; s <= seg; s++) { const a = s / seg * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), d = [N.x * c + B.x * q, N.y * c + B.y * q, N.z * c + B.z * q]; row.push([[p.x + d[0] * r, p.y + d[1] * r, p.z + d[2] * r], d]); } R.push(row); }
     for (let i = 0; i < n; i++) for (let s = 0; s < seg; s++) { const a = R[i][s], b = R[i][s + 1], c = R[i + 1][s + 1], d = R[i + 1][s]; this._quad(a[0], b[0], c[0], d[0], 0, a[1], b[1], c[1], d[1]); }
@@ -144,7 +148,8 @@ export class Kit {
     for (const t of tri) for (let i = t * 3; i < t * 3 + 3; i++, o++) { for (let k = 0; k < 3; k++) { P[o * 3 + k] = this.P[i * 3 + k]; N[o * 4 + k] = Math.round(this.N[i * 3 + k] * 127); C[o * 4 + k] = Math.min(255, Math.round(Math.sqrt(this.C[i * 3 + k]) * 255)); } U[o * 2] = this.U[i * 2]; U[o * 2 + 1] = this.U[i * 2 + 1]; for (let k = 0; k < 4; k++) M[o * 4 + k] = this.M[i * 4 + k]; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aMat', new THREE.Float16BufferAttribute(M, 4)); g.computeBoundingSphere(); return g;
   }
-  geo() { const g = this._build(Array.from({ length: this.P.length / 9 }, (_, i) => i)); this.P = this.N = this.U = this.C = this.M = null; return g; }
+  // sol: first vertex of every primitive, so that a finished model can still be cut open solid by solid
+  geo() { const g = this._build(Array.from({ length: this.P.length / 9 }, (_, i) => i)); g.userData.sol = Uint32Array.from([...this.S, this.P.length / 3]); this.P = this.N = this.U = this.C = this.M = null; return g; }
   // split into spatial cells so the camera and shadow frusta can cull them
   chunks(size) { const m = new Map(), n = this.P.length / 9; for (let i = 0; i < n; i++) { const k = Math.floor((this.P[i * 9] + this.P[i * 9 + 3] + this.P[i * 9 + 6]) / 3 / size) + '_' + Math.floor((this.P[i * 9 + 2] + this.P[i * 9 + 5] + this.P[i * 9 + 8]) / 3 / size); let a = m.get(k); if (!a) m.set(k, a = []); a.push(i); } const r = [...m.values()].map(t => this._build(t)); this.P = this.N = this.U = this.C = this.M = null; return r; }
 }

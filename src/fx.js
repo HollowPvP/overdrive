@@ -41,6 +41,6 @@ export class FX {
     this.shake *= Math.exp(-5.5 * dt); this.debris.update(dt);
   }
   flush() { this.p.update(); this.s.update(); this.d.update(); const u = this.ash.m.uniforms; u.uT.value = G.time; if (G.player) u.uV.value.lerp(G.player.vel, .2); }
-  clear() { this.p.clear(); this.d.clear(); this.bolts.length = this.beams.length = this.debris.a.length = 0; this.shake = 0; }
+  clear() { this.p.clear(); this.d.clear(); this.bolts.length = this.beams.length = this.debris.a.length = 0; this.shake = this.hitstop = 0; G.sup?.reset(); G.ground?.clear(); G.halves?.clear(); }
 }
 const _a = new THREE.Vector3();

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G, clamp, damp, rand } from './ctx.js';
 import { WEAPONS } from './combat.js';
+import { SUPERS, SLOTS } from './super.js';
 const $ = i => document.getElementById(i), _v = new THREE.Vector3();
 export const fmtT = s => `${s / 60 | 0}:${String(s % 60 | 0).padStart(2, '0')}`, fmt = n => Math.round(n).toLocaleString('en-US');
 export class HUD {
@@ -26,6 +27,7 @@ export class HUD {
     const h = $('h-od'); h.className = od ? 'act' : P.react >= 100 ? 'rdy' : ''; this.sx('odb', od ? P.odT / P.odMax : P.react / 100); const ot = od ? 'OVERDRIVE ' + P.odT.toFixed(1) : P.react >= 100 ? 'PRESS F TO OVERDRIVE' : 'REACTOR ' + Math.floor(P.react) + '%'; this.txt('odt', ot);
     for (const [id, q] of [['wL', 0], ['wR', 1]]) { const el = $(id), w = P.arms[q], W = WEAPONS[w], s = G.combat.arm[q][w], mag = G.combat.magOf(w), rl = W.heat ? s.over > 0 : s.rl > 0 && !(W.shell && s.ammo > 0); const v = W.melee ? 1 - Math.max(0, s.cd) / .5 : W.heat ? (s.over > 0 ? s.heat / 100 : 1 - s.heat / 100) : rl ? 1 - s.rl / W.reload : s.ammo / mag; const k = id + v.toFixed(2) + rl + s.ammo; if (this.cache[id] !== k) { this.cache[id] = k; el.className = 'w' + (rl ? ' rl' : ''); el.querySelector('i').style.transform = `scaleX(${clamp(v, 0, 1)})`; el.querySelector('span').textContent = W.melee ? '' : W.heat ? (s.over > 0 ? 'VENT' : Math.round(s.heat) + '%') : rl ? 'RELOAD' : s.ammo; } }
     for (const [id, q] of [['wQ', 0], ['wE', 1]]) { const s = G.combat.sh[q], el = $(id), v = 1 - s.cd / s.max; el.className = 'w s' + (s.cd > 0 ? ' rl' : '') + (s.hold ? ' on' : ''); el.querySelector('i').style.transform = `scaleX(${clamp(v, 0, 1)})`; }
+    for (const id of SLOTS) { const c = G.sup.cd[id], on = G.sup.runs.some(r => r.me && (SUPERS[r.id].share || r.id) === id), v = 1 - c / SUPERS[id].cd, k = (v * 100 | 0) + '|' + on; if (this.cache['p' + id] === k) continue; const el = $('s-' + id), was = this.cache['p' + id]; this.cache['p' + id] = k; el.className = 'sp' + (c > 0 ? ' cd' : was && !was.startsWith('100') ? ' pop' : '') + (on ? ' on' : ''); el.querySelector('i').style.transform = `scaleX(${clamp(v, 0, 1)})`; }
     const b = G.enemies.list.find(e => e.boss && !e.dead); $('h-boss').hidden = !b; if (b) { this.txt('bname', b.name); this.sx('bbar', b.hp / b.max); this.sx('bghost', b.hp / b.max); const s = b.comps.map(c => c.dead ? 'x' : 'o').join(''); if (this.cache.bp !== b.type + s) { this.cache.bp = b.type + s; $('bparts').innerHTML = b.comps.map((c, i) => { const n = b.F.cn[i]; return c.dead ? `<s>${n}</s>` : `<span>${n}</span>`; }).join(''); } this.txt('bphase', b.dying ? 'CRITICAL' : 'PHASE ' + b.phase); }
     this.draw(dt); if (G.net) G.net.hud(this.x, this);
   }

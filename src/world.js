@@ -6,17 +6,19 @@ import { uber, floorMaterial } from './materials.js';
 import { RigType, Part } from './rig.js';
 import { T } from './particles.js';
 import { buildShipyard, updateVents } from './shipyard.js';
+import { Ruins } from './destruct.js';
+import { Ocean } from './ocean.js';
 export const ARENA = 192;
 const TAU = Math.PI * 2;
 export class World {
   constructor(tex, kind = 'foundry') {
-    this.kind = kind; this.root = new THREE.Group(); G.scene.add(this.root); this.vents = []; this.titans = []; this.cols = []; this.props = []; this.emit = []; this.cones = []; this.t = 0; this.boomT = 2;
+    this.kind = kind; this.root = new THREE.Group(); G.scene.add(this.root); this.vents = []; this.titans = []; this.cols = []; this.props = []; this.emit = []; this.cones = []; this.structs = []; this.t = 0; this.boomT = 2;
     const K = this.K = { m: new Kit(), c: new Kit(), f: new Kit(), g: new Kit() }; this.R = rng(kind === 'foundry' ? 9177 : 4411);
     if (kind === 'foundry') { this.layout(); this.perimeter(); this.skyline(); } else buildShipyard(this);
     this.mats = { m: uber(tex.metal, { scale: .062 }), c: uber(tex.concrete, { scale: .11 }), f: uber(tex.metal, { scale: .02, windows: true }), g: uber(tex.concrete, { scale: .018 }) };
     for (const k in K) { if (!K[k].P.length) continue; const far = k === 'f' || k === 'g'; for (const g of K[k].chunks(far ? 420 : 72)) { const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = !far; m.receiveShadow = !far; m.matrixAutoUpdate = false; this.root.add(m); } }
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200).rotateX(-Math.PI / 2), floorMaterial(tex.floor)); fl.receiveShadow = true; this.root.add(fl);
-    if (kind === 'foundry') this.makeMolten(); else { const l = this.coreL = new THREE.PointLight(0xffb070, 620, 110, 1.6); l.position.set(-6, 34, 0); this.root.add(l); } this.makeCones(); this.makeTitans(); this.propTypes(tex); this.K = null;
+    if (kind === 'foundry') this.makeMolten(); else { const l = this.coreL = new THREE.PointLight(0xffb070, 620, 110, 1.6); l.position.set(-6, 34, 0); this.root.add(l); } this.makeCones(); this.makeTitans(); this.propTypes(tex); this.K = null; this.ruins = new Ruins(this, tex); if (kind !== 'foundry') this.ocean = new Ocean(this, tex);
   }
   // ---------- collision ----------
   cbox(x, y0, z, w, h, d) { const c = { k: 0, x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2, on: true }; this.cols.push(c); return c; }
@@ -64,11 +66,31 @@ export class World {
   free(x, z, r) { if (Math.abs(x) > ARENA - 6 || Math.abs(z) > ARENA - 6) return false; for (const c of this.cols) if (c.on && c.y0 < 8 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return false; return true; }
   spot(cx, cz, r0, r1, r = 5) { for (let i = 0; i < 60; i++) { const a = Math.random() * TAU, d = rand(r0, r1), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (this.free(x, z, r)) return [x, z]; } return [clamp(cx, -150, 150), clamp(cz, -150, 150)]; }
   // ---------- architecture ----------
+  // anything built inside fn becomes one structure that can be cut, toppled and broken up (see destruct.js)
+  struct(x, z, w, h, d, fn, o = {}) { const K = this.K, i = this.cols.length, e = this.emit.length; this.K = { ...K, m: new Kit(), c: new Kit() }; fn(); this.structs.push({ x, z, w, h, d, kits: { m: this.K.m, c: this.K.c }, cols: this.cols.slice(i), emit: this.emit.slice(e), ...o }); this.K = K; }
+  // hollow body: outer walls, floor slabs, columns, a lift core and furnished rooms, so that a cut shows a real building
+  shell(k, pal, x, z, w, h, d, lit = [1, .52, .18], fh = 5.6) {
+    const R = this.R, n = Math.max(2, Math.round(h / fh)), s = h / n, K = this.K[k], c = this.K.c, m = this.K.m, sub = pal === 'concrete' ? 'concreteD' : 'metalD'; const cw = w * .22, cd = d * .24;
+    for (let f = 0; f < n; f++) { const y = f * s; for (const q of [-1, 1]) for (let i = 0; i < 3; i++) { const a = (i - 1) / 3; K.set(pal).at(x + a * w, y + s / 2, z + q * (d / 2 - .3)).cube(w / 3, s, .6); K.at(x + q * (w / 2 - .3), y + s / 2, z + a * (d - 1.2)).cube(.6, s, (d - 1.2) / 3); }
+      c.set('concrete').at(x, y + s - .35, z).cube(w - 1.2, .7, d - 1.2); c.set('concreteD').at(x, y + (s - .7) / 2, z).cube(cw, s - .7, cd); for (const a of [-1, 1]) for (const b of [-1, 1]) c.at(x + a * w * .29, y + (s - .7) / 2, z + b * d * .29).cube(.9, s - .7, .9);
+      m.set('steel').at(x + w * .4, y + s - 1.3, z).cube(.35, .35, d - 1.6); m.set('rust').at(x - w * .4, y + s - 1.2, z).cube(.5, .5, d - 1.6); for (let i = 0; i < 5; i++) { const a = (R() - .5) * (w - 4), b = (R() - .5) * (d - 4), hh = 1 + R() * 1.8; m.set(['metal', 'metalD', 'yellow', 'teal'][(R() * 4) | 0]).at(x + a, y + hh / 2, z + b).cube(1 + R() * 2, hh, 1 + R() * 1.6); } if (R() < .8) m.glow(lit, 5).at(x + (R() - .5) * w * .5, y + s - .85, z + d * .3 * (R() < .5 ? 1 : -1)).cube(3.4, .16, .3); }
+  }
+  // landmark high-rise with an exposed steel frame
+  tower(x, z, w, h, d, lit = [1, .52, .18], acc = 'orange') {
+    const R = this.R, m = this.K.m, c = this.K.c, n = Math.round(h / 5.6), s = h / n; this.shell('c', 'concrete', x, z, w, h, d, lit); this.cbox(x, 0, z, w + .8, h, d + .8);
+    this.B('c', 'concreteD', x, 0, z, w + 3, 1.6, d + 3, .3); for (const a of [-1, 1]) for (const b of [-1, 1]) for (let f = 0; f < n; f += 2) this.B('m', 'metalD', x + a * (w / 2 + .35), f * s, z + b * (d / 2 + .35), 1.7, Math.min(2, n - f) * s, 1.7, .18);
+    for (const [ax, L, D] of [[0, w, d], [1, d, w]]) for (const q of [-1, 1]) { const P = (u, y, o) => ax ? [x + q * (D / 2 + o), y, z + u] : [x + u, y, z + q * (D / 2 + o)], S = (a, hh, b) => ax ? [b, hh, a] : [a, hh, b], nb = Math.round(L / 4.4), st = L / nb;
+      for (let f = 0; f < n; f++) { const y = f * s; let p = P(0, y + s - .3, .25); m.set('metalD').at(...p).box(...S(L - .8, .8, 1), .1); if (f === 0) continue; for (let i = 0; i < nb; i++) { const u = -L / 2 + (i + .5) * st, r = R(); p = P(u, y + s * .46, .04); m.set('black').at(...p).cube(...S(st - .7, s * .56, .3)); if (r < .42) m.glow(r < .06 ? [.5, .85, 1] : lit, .7 + R() * 1.5).at(...P(u, y + s * .46, .14)).cube(...S(st - 1.1, s * .44, .24)); if (R() < .1) { m.set('metal').at(...P(u, y + 1, .9)).box(...S(st * .6, 1.5, 1.2), .1); } } }
+      for (let f = 1; f + 3 < n; f += 4) for (const g of [0, 1]) { const a = P(g ? L / 2 : -L / 2, f * s, .75), b = P(g ? -L / 2 : L / 2, (f + 4) * s, .75), mid = a.map((v, i) => (v + b[i]) / 2); m.set('metal').bar(a, mid, .5); m.bar(mid, b, .5); }
+      for (let i = 0; i < 4; i++) m.set(acc).at(...P((i - 1.5) * L * .2, h - s * .5, .5)).box(...S(L * .17, 2.2, .3), .06); this.lamp(...P(0, h * .5, 1.05), ...S(.5, h * .3, .25), lit, 5); }
+    this.B('m', 'metalD', x, h, z, w + 2, 1.4, d + 2, .25); this.fence(x, h + 1.4, z, w, d); this.B('c', 'concrete', x - w * .16, h, z, w * .42, 6.4, d * .5, .3); m.set('metal').at(x + w * .27, h + 3.4, z - d * .2).cyl(2.1, 4.4, 16, .2); m.set('metalD').at(x - w * .16, h + 13, z).cube(.5, 14, .5); for (let q = 0; q < 4; q++) m.at(x - w * .16, h + 10 + q * 2.6, z).cube(3.6 - q * .7, .2, .2); this.lamp(x - w * .16, h + 20.4, z, .8, .8, .8, [1, .08, .03], 18); for (const a of [-1, 1]) this.lamp(x + a * w / 2, h + 1.8, z + d / 2, .5, .5, .5, [1, .08, .03], 12);
+  }
   B(k, pal, x, y0, z, w, h, d, b = .15, o) { this.K[k].set(pal).at(x, y0 + h / 2, z).box(w, h, d, b, o); }
   lamp(x, y, z, w, h, d, c = [1, .55, .2], i = 6, k = 'm') { this.K[k].glow(c, i).at(x, y, z).cube(w, h, d); }
-  building(x, z, w, h, d, { c = 'c', pal = 'concrete', col = true, lit = [1, .52, .18], roof = true } = {}) {
+  building(x, z, w, h, d, { c = 'c', pal = 'concrete', col = true, lit = [1, .52, .18], roof = true, hollow = false } = {}) {
+    if (col && !hollow) { this.struct(x, z, w, h, d, () => this.building(x, z, w, h, d, { c, pal, lit, roof, hollow: true })); return; }
     const R = this.R, K = this.K, sub = pal === 'concrete' ? 'concreteD' : 'metalD';
-    this.B(c, pal, x, 0, z, w, h, d, .3); this.B('c', 'concreteD', x, 0, z, w + 1.4, 2.2, d + 1.4, .3); this.B('m', 'metalD', x, h - 1.6, z, w + 1.1, 1.1, d + 1.1, .15); this.B(c, sub, x, h - .4, z, w + .6, 1.4, d + .6, .2);
+    if (hollow) this.shell(c, pal, x, z, w, h - .4, d, lit); else this.B(c, pal, x, 0, z, w, h, d, .3); this.B('c', 'concreteD', x, 0, z, w + 1.4, 2.2, d + 1.4, .3); this.B('m', 'metalD', x, h - 1.6, z, w + 1.1, 1.1, d + 1.1, .15); this.B(c, sub, x, h - .4, z, w + .6, 1.4, d + .6, .2);
     if (col) this.cbox(x, 0, z, w, h, d);
     for (const [ax, L, D] of [[0, w, d], [1, d, w]]) for (const s of [-1, 1]) {
       const n = Math.max(2, Math.round(L / 6.5)), st = L / n; const P = (u, y, o) => ax ? [x + s * (D / 2 + o), y, z + u] : [x + u, y, z + s * (D / 2 + o)], S = (a, hh, b) => ax ? [b, hh, a] : [a, hh, b];
@@ -94,7 +116,8 @@ export class World {
       else this.K.m.set('metal').at(a, y, b).tube([[-3, -1, 0], [-3, 1.6, 0], [3, 1.6, 1], [3, -1, 1]], .55, 8, 4);
     }
   }
-  tank(x, z, r, h, pal = 'tankW') {
+  tank(x, z, r, h, pal = 'tankW') { this.struct(x, z, r * 2, h, r * 2, () => this._tank(x, z, r, h, pal), { fuel: 1, round: 1 }); }
+  _tank(x, z, r, h, pal) {
     const m = this.K.m; this.K.c.set('concreteD').at(x, .5, z).cyl(r + 1.4, 1, 28, .2); m.set(pal).at(x, 0, z).lathe([[r, .8], [r, h], [r * .97, h + .5, 1], [r * .6, h + r * .22], [0, h + r * .3]], 32);
     for (const f of [.12, .38, .64, .9]) m.set('metalD').at(x, 1 + h * f, z).cyl(r + .16, .5, 32, .1); m.set('orange').at(x, 1 + h * .51, z).cyl(r + .06, 1.3, 32, .05);
     for (let i = 0; i < 40; i++) { const a = i * .085 + 1, y = 1 + i * (h - 1) / 40; m.set('metalD').at(x + Math.cos(a) * (r + .8), y, z + Math.sin(a) * (r + .8), 0, -a).cube(1.5, .14, .75); m.at(x + Math.cos(a) * (r + 1.5), y + 1, z + Math.sin(a) * (r + 1.5), 0, -a).cube(.09, 2, .09); }
@@ -154,7 +177,8 @@ export class World {
     // freeway across the south, broken in places
     this.deck(-190, 48, 190, 48, 19, 15, [6, 13]); 
     // cover, walls and floodlights through the open lanes
-    for (const [x, z, w, d, h] of [[-46, -52, 14, 2.4, 4.5], [48, -56, 2.4, 16, 4.5], [40, 78, 16, 2.4, 5], [-36, 96, 2.4, 14, 5], [0, -88, 22, 2.6, 5], [0, -140, 2.6, 18, 5], [60, 0, 2.6, 18, 4.5], [-62, 6, 2.6, 18, 4.5], [160, 10, 2.6, 22, 6], [-162, -20, 2.6, 22, 6], [30, 150, 18, 2.6, 5], [-30, 158, 12, 2.6, 5], [166, -40, 14, 2.6, 5], [-40, -120, 14, 2.4, 5], [40, -118, 14, 2.4, 5]]) this.wall(x, z, w, h, d);
+    for (const [x, z, w, d, h] of [[-46, -52, 14, 2.4, 4.5], [48, -56, 2.4, 16, 4.5], [40, 78, 16, 2.4, 5], [-36, 96, 2.4, 14, 5], [0, -88, 22, 2.6, 5], [0, -140, 2.6, 18, 5], [74, 2, 2.6, 18, 4.5], [-76, 6, 2.6, 18, 4.5], [160, 10, 2.6, 22, 6], [-162, -20, 2.6, 22, 6], [30, 150, 18, 2.6, 5], [-30, 158, 12, 2.6, 5], [166, -40, 14, 2.6, 5], [-40, -120, 14, 2.4, 5], [40, -118, 14, 2.4, 5]]) this.wall(x, z, w, h, d);
+    this.struct(51, -4, 19, 60, 18, () => this.tower(51, -4, 19, 60, 18)); this.struct(-53, -2, 18, 49, 20, () => this.tower(-53, -2, 18, 49, 20, [1, .62, .28], 'yellow'));
     this.building(0, -170, 34, 16, 14, { c: 'm', pal: 'metal' }); this.building(172, 128, 18, 30, 26, {}); this.building(-174, -160, 20, 38, 20, {}); this.building(168, -164, 24, 26, 20, { c: 'm', pal: 'metal' }); this.building(-20, 176, 26, 14, 12, {});
     for (const [x, z] of [[-42, -34], [44, -34], [-44, 30], [44, 30], [0, 78], [-70, -40], [150, -10], [-150, 24], [62, 112], [-40, 130], [20, -112], [146, -150], [-60, -150], [-176, 176]]) this.floodlight(x, z, 17 + R() * 6);
     for (let i = 0; i < 90; i++) { const x = (R() - .5) * 370, z = (R() - .5) * 370; if (!this.free(x, z, 3)) continue; const k = .4 + R() * 1.1; this.K.c.set(R() < .5 ? 'concrete' : 'concreteD').at(x, k * .2, z, R() * 3, R() * 3, R() * .5).box(k * 1.6, k * .6, k, .1); if (R() < .4) this.K.m.set('rust').at(x + 1, .2, z, 0, R() * 3, .1).cube(2 + R() * 2, .12, .12); }
@@ -211,7 +235,7 @@ export class World {
     this.pt = World.pt = { fuel: { part: new Part(g1.geo(), mat, 40), hp: 90, r: 3, h: 4.6, boom: 11, dmg: 260 }, drum: { part: new Part(g2.geo(), mat, 60), hp: 30, r: 1.4, h: 3, boom: 6, dmg: 130 }, crate: { part: new Part(g3.geo(), mat, 70), hp: 50, r: 1.9, h: 2.8, boom: 0, dmg: 0 } };
   }
   resetProps() {
-    for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; const r = rng(G.game?.daily ? G.game.daily.seed + 5 : Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
+    this.ruins?.reset(); this.ocean?.reset(); for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; const r = rng(G.game?.daily ? G.game.daily.seed + 5 : Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
   }
   // co-op: the partner's barrels stand exactly where the host's do
   setProps(l) { for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; for (const [id, k, x, z, s] of l) { const t = Object.hasOwn(this.pt, k) && this.pt[k]; if (!t || ![x, z, s].every(Number.isFinite)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(s * 6.28).setPosition(x, 0, z), seed: s }; this.props.push(col.prop); } }
@@ -221,9 +245,9 @@ export class World {
     if (t.boom) { const y = t.h * .5; setTimeout(() => { G.fx.explode(p.x, y, p.z, t.boom); G.combat.blast(p.x, y, p.z, t.boom * 1.5, t.dmg, { prop: true, far }); }, rand(20, 130)); } else { G.fx.explode(p.x, 1.4, p.z, 2.6); if (Math.random() < .5) G.game.dropSalvage(p.x, 1.5, p.z, 2); } G.game.regrow = (G.game.regrow || 0) + 1;
   }
   update(dt) {
-    this.t += dt; if (this.moltenU) { this.moltenU.uT.value = this.t; this.coreL.intensity = 1500 + 350 * Math.sin(this.t * 7) * Math.sin(this.t * 2.3); } else updateVents(this, dt); const P = G.fx.p, c = G.cam.position;
+    this.t += dt; this.ruins.update(dt); this.ocean?.update(dt); if (this.moltenU) { this.moltenU.uT.value = this.t; this.coreL.intensity = 1500 + 350 * Math.sin(this.t * 7) * Math.sin(this.t * 2.3); } else updateVents(this, dt); const P = G.fx.p, c = G.cam.position;
     for (const p of this.props) if (p.alive) { p.f = Math.max(0, p.f - dt * 9); p.t.part.push(p.m, p.f * .5, 1.2 * (1 - p.hp / p.t.hp), 1, p.seed); }
-    for (const e of this.emit) { e.t -= dt; if (e.t > 0) continue; const far = Math.hypot(e.x - c.x, e.z - c.z); e.t = e.r * rand(.7, 1.3) / Math.max(.4, P.mul) * (far > 250 ? 1.5 : 1); const s = e.s;
+    for (const e of this.emit) { e.t -= dt; if (e.t > 0 || e.off) continue; const far = Math.hypot(e.x - c.x, e.z - c.z); e.t = e.r * rand(.7, 1.3) / Math.max(.4, P.mul) * (far > 250 ? 1.5 : 1); const s = e.s;
       switch (e.k) {
         case 'steam': P.add(T.SMOKE, e.x, e.y, e.z, rand(-1, 1), rand(5, 8), rand(-1, 1), rand(1.4, 2.2), s * .3, s * 1.7, .4, .39, .4, .34, .8, 0, 1, rand(-.6, .6)); break;
         case 'smoke': P.add(T.SMOKE, e.x + rand(-1, 1) * s * .4, e.y, e.z + rand(-1, 1) * s * .4, rand(1, 3), rand(5, 9), rand(0, 2), rand(3, 5), s * .5, s * 2.4, .09, .085, .09, .55, .25, 0, 1, rand(-.4, .4)); break;

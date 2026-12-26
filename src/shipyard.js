@@ -32,11 +32,12 @@ function yard(W) {
   // south-west: fabrication halls
   W.building(-122, 118, 44, 20, 30, { c: 'm', pal: 'metal', lit: SOD }); W.building(-86, 150, 18, 30, 18, { lit: COLD }); W.building(-158, 74, 18, 26, 16, { c: 'm', pal: 'metal', lit: SOD }); W.platform(-84, 92, 20, 8, 16); W.platform(-68, 78, 10, 4, 10); W.pipes(-146, 142, -146, 100, 22);
   // south-east: the harbour froze with everything in it
+  W.struct(-62, 158, 18, 52, 20, () => W.tower(-62, 158, 18, 52, 20, SOD, 'blueC')); W.struct(56, 160, 20, 60, 18, () => W.tower(56, 160, 20, 60, 18, COLD, 'orange')); W.struct(-84, -40, 18, 46, 18, () => W.tower(-84, -40, 18, 46, 18, COLD, 'redC'));
   tug(W, 116, 92, .5); tug(W, 148, 134, -.9); tug(W, 104, 152, 1.9); for (const [x, z, r, h] of [[140, 84, 8, 19], [124, 122, 6, 13], [166, 100, 9, 25], [84, 118, 5, 11], [132, 166, 10, 27], [168, 158, 7, 16], [92, 76, 4, 8], [-170, 0, 7, 17], [-34, 168, 6, 13], [172, -30, 7, 17]]) berg(W, x, z, r, h);
   // elevated rail quay down the west side, broken twice
   W.deck(-72, -190, -72, 190, 17, 13, [5, 10, 15]);
   for (const [x, z, w, d, h] of [[-34, -50, 14, 2.4, 4.5], [40, -48, 14, 2.4, 4.5], [46, 58, 16, 2.4, 5], [-28, 78, 2.4, 14, 5], [0, -96, 22, 2.6, 5], [16, -140, 2.6, 18, 5], [78, 0, 2.6, 18, 4.5], [78, -40, 2.6, 14, 4.5], [160, 26, 2.6, 22, 6], [-120, -20, 18, 2.6, 5], [30, 138, 18, 2.6, 5], [166, -60, 14, 2.6, 5], [-28, -128, 14, 2.4, 5], [52, -112, 14, 2.4, 5], [-120, 40, 2.6, 18, 5]]) W.wall(x, z, w, h, d);
-  W.building(8, -174, 38, 18, 14, { c: 'm', pal: 'metal', lit: COLD }); W.building(-176, -168, 20, 40, 20, { lit: SOD }); W.building(172, -168, 24, 28, 20, { c: 'm', pal: 'metal', lit: COLD }); W.building(-4, 178, 30, 15, 12, { lit: SOD });
+  W.building(8, -174, 38, 18, 14, { c: 'm', pal: 'metal', lit: COLD }); W.building(-176, -168, 20, 40, 20, { lit: SOD }); W.building(172, -168, 24, 28, 20, { c: 'm', pal: 'metal', lit: COLD }); W.building(-128, 177, 30, 15, 12, { lit: SOD });
   for (const [x, z] of [[-50, -34], [52, -34], [-50, 34], [54, 34], [0, 92], [-100, -40], [150, -6], [-150, 20], [66, 112], [-44, 128], [30, -116], [150, -158], [-46, -158], [-176, 176], [120, 60]]) W.floodlight(x, z, 18 + R() * 6, R() < .6 ? [.8, .92, 1] : [1, .74, .45]);
   for (const [x, z] of [[-26, -84], [32, -76], [62, 26], [-46, 60], [20, 62], [100, -34], [-104, 14], [70, 88], [-30, 118], [70, -140], [-46, -106], [122, 26]]) vent(W, x, z);
   for (let i = 0; i < 120; i++) { const x = (R() - .5) * 370, z = (R() - .5) * 370; if (!W.free(x, z, 4) || W.vents.some(v => Math.hypot(v.x - x, v.z - z) < 11)) continue; const k = 1 + R() * 3.4; if (R() < .6) W.K.c.set('snow').at(x, -.2, z, 0, R() * 3, 0).lathe([[k * 1.5, 0], [k * 1.1, k * .16], [k * .5, k * .27], [0, k * .3]], 12); else W.K.c.set('ice').at(x, k * .1, z, R() * .6, R() * 3, R() * .6).box(k * .7, k * .4, k * .5, .08); }
@@ -45,12 +46,18 @@ function perimeter(W) {
   const R = W.R, A = ARENA + 6, m = W.K.m;
   for (let side = 0; side < 4; side++) for (let i = -8; i < 8; i++) {
     const sea = side === 0, u = (i + .5) * 25, h = (sea ? 9 : 22) + (i % 2 ? 4 : 0) + R() * 3, P = (a, o) => side === 0 ? [a, A + o] : side === 1 ? [A + o, a] : side === 2 ? [a, -A - o] : [-A - o, a], S = (a, b, c) => side % 2 ? [c, b, a] : [a, b, c]; const [x, z] = P(u, 4);
+    if (sea && Math.abs(u) < 170) { quay(W, u, i); continue; }
     W.B('c', i % 3 ? 'concrete' : 'concreteD', x, 0, z, ...S(24.6, h, 9), .5); for (const e of [-1, 1]) { const [a, b] = P(u + e * 11, -1); W.B('c', 'concrete', a, 0, b, ...S(2.6, h + 2, 4), .35, side % 2 ? { tx: .5 } : { tz: .5 }); }
     let [a, b] = P(u, -.6); W.B('m', i % 2 ? 'blueC' : 'metal', a, 3, b, ...S(17, h * .5, .8), .2); [a, b] = P(u, -1.1); for (let q = 0; q < 5; q++) { const [c, d] = P(u - 6.4 + q * 3.2, -1.1); W.B('m', 'metalD', c, 4, d, ...S(.5, h * .4, .5), .08); } W.lamp(...(([p, q]) => [p, h * .5 + 4.4, q])(P(u, -1)), ...S(13, .32, .25), i % 4 === 0 ? RED : i % 2 ? COLD : SOD, 5);
     for (let q = 0; q < 5; q++) { const [c, d] = P(u - 10 + R() * 20, -1.2 + R()); const l = 1 + R() * 3; W.K.c.set('ice').at(c, h - l / 2 + .3, d).cyl(.02, l, 5, .01, .24); }
     if (!sea && R() < .8) { const w = 18 + R() * 12, hh = 34 + R() * 46, [p, q] = P(u, 28 + R() * 14); W.building(p, q, w, hh, 16 + R() * 10, { c: 'm', pal: R() < .5 ? 'metal' : 'concrete', col: false, roof: hh < 60, lit: R() < .5 ? SOD : COLD }); }
     if (i % 5 === 0) { const [p, q] = P(u + 8, 60 + R() * 20); hammer(W, p, q, 80 + R() * 40, R() * TAU); }
   }
+}
+// open water side: a working quay with bollards, fenders and a view of the sea
+function quay(W, u, i) {
+  const z = ARENA + 5, m = W.K.m; W.B('c', i % 3 ? 'concrete' : 'concreteD', u, -4, z, 24.8, 5.3, 4, .3); W.B('m', 'yellow', u, 1.3, z - .9, 24.4, .16, .5, .04); for (const e of [-1, 1]) { m.set('metalD').at(u + e * 7, 2, z + .3).cyl(.75, 1.6, 16, .12); m.set('black').at(u + e * 7, 2.9, z + .3).cyl(1.05, .5, 16, .12); } for (let q = 0; q < 3; q++) m.set('rubber').at(u - 8 + q * 8, -1, z + 2.4, Math.PI / 2, 0, 0).ring(1.5, .5, .9, 18);
+  W.cbox(u, 0, z, 25, 1.5, 4); if (i % 2 === 0) { m.set('metalD').at(u, 6, z + .4).cyl(.28, 9.6, 10, .04); W.lamp(u, 10.9, z + .2, 1.8, .4, .6, i % 4 ? SOD : COLD, 9); } if (i % 5 === 0) W.K.c.set('ice').at(u + 5, 1.2, z - 3, 0, u, 0).lathe([[3, 0], [2, .7], [0, 1.1]], 9);
 }
 function hammer(W, x, z, h, r) { const m = W.K.m; m.push(x, 0, z, 0, r); m.set(W.R() < .5 ? 'yellow' : 'blueC'); for (let y = 0; y < h; y += 8) { for (const a of [-5, 5]) for (const b of [-5, 5]) m.at(a * (1 - y / h * .4), y + 4, b * (1 - y / h * .4)).cube(1.1, 8.4, 1.1); m.bar([-5, y, 5], [5, y + 8, 5], .6); m.bar([5, y, -5], [-5, y + 8, -5], .6); m.bar([5, y, 5], [5, y + 8, -5], .6); m.bar([-5, y, -5], [-5, y + 8, 5], .6); } m.at(14, h + 3, 0).box(84, 5, 6, .5); for (let i = 0; i < 9; i++) m.bar([-24 + i * 9, h + 5, 0], [-15 + i * 9, h + (i < 3 ? 15 - Math.abs(i - 2) * 4 : 14 - i), 0], .7); m.set('concreteD').at(-24, h - 2, 0).box(12, 9, 9, .6); m.set('metalD').at(0, h + 9, 0).box(8, 7, 8, .5); m.set('black').at(42, h - 14, 0).cube(.5, 28, .5); m.pop(); W.lamp(x, h + 14, z, 2, 2, 2, RED, 24); }
 function horizon(W) {

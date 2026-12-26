@@ -19,7 +19,7 @@ Progress is stored in the player's own browser. There is no game server.
 | WASD | Left stick | Move |
 | Mouse | Right stick | Aim |
 | Shift | LB | Dash (ground or air), hold to boost |
-| Space | A or RB | Jump, hold for jump jets |
+| Space | A | Jump, hold for jump jets |
 | C | B | Slam, while airborne |
 | Left / right mouse | RT / LT | Right arm / left arm weapon |
 | Q / E | X / Y | Left / right shoulder weapon (hold missiles to build locks, release to fire) |
@@ -27,6 +27,11 @@ Progress is stored in the player's own browser. There is no game server.
 | X | D-pad left | Swap left arm weapon |
 | R | D-pad down | Reload |
 | F | R3 or D-pad up | Overdrive, when the reactor is full |
+| V / B | RB + A / RB + X | VOID CLEAVER, level or straight down |
+| Z | RB + Y | STARBREAKER, a beam you steer |
+| G | RB + B | GODFALL, an orbital strike where you aim |
+| T | RB + D-pad up | PHANTOM ARRAY, blades that hunt on their own |
+| H | RB + D-pad down | WORLD ENDER, a slam that sends a wave out |
 | Esc or P | Start | Pause |
 
 ## Put it online

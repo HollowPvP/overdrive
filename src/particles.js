@@ -5,7 +5,7 @@ import { addMood, HAZE, moodUniform, hazeUniform, iceUniform } from './shaders.j
 const FOGV = `varying vec3 vFogV;`, FOGF = `uniform float fogDensity;varying vec3 vFogV;${HAZE}
 float fogA(vec3 v){float d=length(v);float k=.011*v.y;float hf=abs(k)>1e-3?(1.-exp(-k))/k:1.;return 1.-exp(-fogDensity*d*hf*exp(-max(cameraPosition.y,0.)*.011));}`;
 const quadGeo = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); return g; };
-export const T = { GLOW: 0, SMOKE: 1, FIRE: 2, SPARK: 3, RING: 4, FLARE: 5, CHUNK: 6, ARING: 7, PLASMA: 8 };
+export const T = { GLOW: 0, SMOKE: 1, FIRE: 2, SPARK: 3, RING: 4, FLARE: 5, CHUNK: 6, ARING: 7, PLASMA: 8, DUST: 9 }; // DUST: dense, long-lived billows for collapsing masonry
 const ST = 20;
 export class Particles {
   constructor(noise, cap = 9000) {
@@ -28,8 +28,8 @@ export class Particles {
       vec3 heat(float t){return vec3(1.,.36,.07)*smoothstep(0.,.35,t)*1.6+vec3(1.,.62,.18)*smoothstep(.3,.75,t)*3.8+vec3(.7,.85,1.)*smoothstep(.72,1.,t)*7.;}
       void main(){float r=length(vQ);float soft=smoothstep(0.,1.,vWy*.9+.08);vec3 col=vec3(0);float al=0.;float f=fogA(vFogV);vec3 fc=haze(normalize(vFogV));
         if(vTy==0){float g=max(0.,1.-r);g=g*g*g*(1.-vA)*(1.-vA);col=vC.rgb*g;}
-        else if(vTy==1){if(r>1.)discard;vec2 u=vQ*.23+vec2(vS*7.3,vS*3.1);vec3 n=texture2D(tN,u+vA*.05).rgb;float n2=texture2D(tN,u*2.3-vA*.08).b;float body=(1.-r*r)*1.25+(n.r-.5)*1.5+(n2-.55)*.7;float d=smoothstep(.25+vA*.55,1.05+vA*.35,body);
-          float fade=smoothstep(0.,.08,vA)*(1.-smoothstep(.35,1.,vA));al=d*fade*vC.a*soft;vec2 q=mat2(vRot.x,vRot.y,-vRot.y,vRot.x)*vQ;float li=.55+.45*dot(q,normalize(vec2(-.3,.8)))+(n2-.5)*.9;
+        else if(vTy==1||vTy==9){bool D=vTy==9;if(r>1.)discard;vec2 u=vQ*.23+vec2(vS*7.3,vS*3.1);vec3 n=texture2D(tN,u+vA*.05).rgb;float n2=texture2D(tN,u*2.3-vA*.08).b;float body=(1.-r*r)*1.25+(n.r-.5)*1.5+(n2-.55)*.7;float d=D?smoothstep(.12+vA*.5,.5+vA*.55,body):smoothstep(.25+vA*.55,1.05+vA*.35,body);
+          float fade=smoothstep(0.,.08,vA)*(1.-smoothstep(D?.5:.35,1.,vA));al=d*fade*vC.a*soft;vec2 q=mat2(vRot.x,vRot.y,-vRot.y,vRot.x)*vQ;float li=.55+.45*dot(q,normalize(vec2(-.3,.8)))+(n2-.5)*.9;
           col=(vC.rgb*mix(vec3(.13,.14,.19),uHz[4],clamp(li,0.,1.)));col=mix(col,fc,f)*al;}
         else if(vTy==2){if(r>1.)discard;vec2 u=vQ*.27+vec2(vS*5.3,vS*9.1);vec3 n=texture2D(tN,u-vA*.06).rgb;float n2=texture2D(tN,u*2.1+vA*.12).b;float body=(1.-r)*1.35+(n.r-.5)*1.3+(n2-.5)*1.1;
           float d=smoothstep(.12+vA*.75,.55+vA*.75,body);float tmp=clamp(body*1.05-vA*1.55+.18,0.,1.);vec3 fire=heat(tmp)*vC.rgb;float sm=smoothstep(.22,.8,vA);al=d*(1.-smoothstep(.65,1.,vA))*mix(.35,.8,sm)*soft;
@@ -40,7 +40,7 @@ export class Particles {
         else if(vTy==6){float n=texture2D(tN,vQ*.3+vS*9.).b;if(max(abs(vQ.x),abs(vQ.y))>.35+n*.55)discard;al=1.-smoothstep(.8,1.,vA);col=(mix(vec3(.03),fc,f)+vC.rgb*max(0.,1.-vA*2.5)*n)*al;}
         else if(vTy==7){if(r>1.)discard;float g=smoothstep(.72,.95,r)*smoothstep(1.,.95,r);col=vC.rgb*g*(1.-vA)*(1.-vA);}
         else {if(r>1.)discard;vec2 u=vQ*.35+vec2(vS*5.,vS*3.)+uT*vec2(.2,.13);float n=texture2D(tN,u).b;float n2=texture2D(tN,u*1.9-uT*.21).b;float g=pow(max(0.,1.-abs(n-n2)*3.2),6.)*(1.-r)+pow(max(0.,1.-r),3.)*.8;col=vC.rgb*g*(1.-vA);}
-        gl_FragColor=vec4(col*(1.-(vTy==1||vTy==6||vTy==2?0.:f*.75)),al);}` });
+        gl_FragColor=vec4(col*(1.-(vTy==1||vTy==9||vTy==6||vTy==2?0.:f*.75)),al);}` });
     this.mesh = new THREE.Mesh(g, this.m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; G.scene.add(this.mesh);
   }
   // type, pos, vel, life, size0,size1, rgb, alpha, {drag,grav,stretch,spin}

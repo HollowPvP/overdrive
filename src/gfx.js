@@ -21,7 +21,7 @@ export class Gfx {
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0x222222, .0042);
     this.cam = new THREE.PerspectiveCamera(72, 1, .4, 4000);
-    this.u = { od: 0, dmg: 0, speed: 0, low: 0, flash: 0, ca: 0, fade: 0, focus: 0 };
+    this.u = { od: 0, dmg: 0, speed: 0, low: 0, flash: 0, ca: 0, fade: 0, focus: 0, dark: 0, slice: 0, sliceA: 0 };
     this.sw = Array.from({ length: 4 }, () => ({ p: new THREE.Vector3(), t: 9, life: .5, size: 1, s: 0 })); this.swI = 0;
     this.dyn = 1; this.ft = 16; this.ftT = 0; this.lights = []; this.vp = new THREE.Matrix4(); this.ivp = new THREE.Matrix4();
     this.makeLights(); this.makePasses();
@@ -75,11 +75,12 @@ export class Gfx {
       c+=texture2D(t,vUv+px).rgb+texture2D(t,vUv-px).rgb+texture2D(t,vUv+vec2(px.x,-px.y)).rgb+texture2D(t,vUv+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(texture2D(t2,vUv).rgb+c/16.*k,1.);}`, { t: { value: null }, t2: { value: null }, px: { value: new THREE.Vector2() }, k: { value: 1 } });
     this.pRays = pass(`varying vec2 vUv;uniform sampler2D tC,tDepth;uniform vec2 uS;uniform float uAsp;float by(vec2 p){p=mod(floor(p),4.);vec2 a=mod(p,2.),b=floor(p*.5);return (4.*mod(a.x*2.+a.y*3.,4.)+mod(b.x*2.+b.y*3.,4.)+.5)/16.;}void main(){vec2 d=(uS-vUv);float l=length(d*vec2(uAsp,1.));d*=min(1.,.75/max(l,.001))/22.;vec2 q=vUv+d*by(gl_FragCoord.xy);vec3 s=vec3(0);float w=1.;
       for(int i=0;i<22;i++){float z=texture2D(tDepth,q).r;float dd=length((q-uS)*vec2(uAsp,1.));if(z>.99999)s+=min(texture2D(tC,q).rgb,vec3(3.))*w*smoothstep(.65,.0,dd);w*=.955;q+=d;}gl_FragColor=vec4(s/22.,1.);}`, { tC: { value: null }, tDepth: D.tDepth, uS: { value: new THREE.Vector2() }, uAsp: { value: 1 } });
-    this.pFin = pass(`varying vec2 vUv;uniform sampler2D tC,tB,tR;uniform vec2 uRes;uniform float uT,uOD,uDmg,uSpd,uLow,uFlash,uCA,uFade,uRay,uAsp,uFocus,uSat;uniform vec3 uRayC,uTint;uniform float uMono;uniform vec4 uSw[4];uniform float uSwS[4];
+    this.pFin = pass(`varying vec2 vUv;uniform sampler2D tC,tB,tR;uniform vec2 uRes;uniform float uT,uOD,uDmg,uSpd,uLow,uFlash,uCA,uFade,uRay,uAsp,uFocus,uSat;uniform vec3 uRayC,uTint;uniform float uMono,uDark;uniform vec3 uSl;uniform vec4 uSw[4];uniform float uSwS[4];
       float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       vec3 aces(vec3 v){const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777);const mat3 B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=A*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.432951)+.238081;return clamp(B*(a/b),0.,1.);}
       void main(){vec2 uv=vUv;vec2 c=uv-.5;float r2=dot(c*vec2(1.,.8),c*vec2(1.,.8));
       for(int i=0;i<4;i++){if(uSwS[i]>0.){vec2 d=(uv-uSw[i].xy)*vec2(uAsp,1.);float l=length(d),x=(l-uSw[i].z)/uSw[i].w;uv-=d/max(l,.001)/vec2(uAsp,1.)*exp(-x*x)*uSwS[i];}}
+      float sl=0.;if(uSl.x>.001){vec2 sn=vec2(-uSl.z,uSl.y);float sd=dot(c*vec2(uAsp,1.),sn);uv-=vec2(uSl.y,uSl.z)/vec2(uAsp,1.)*sign(sd)*uSl.x*.035;sl=exp(-abs(sd)*(60.+240.*(1.-uSl.x)))*uSl.x;}
       float ca=(uCA+uDmg*.006+uOD*.0012+.0006)*(.3+r2*3.);vec3 col;
       float rb=(uSpd*.075+uOD*.018)*smoothstep(.03,.4,r2);
       if(rb>.001){col=vec3(0);float j=h(gl_FragCoord.xy+uT)*.125;for(int i=0;i<8;i++){float k=1.-rb*(float(i)/8.+j);vec2 q=.5+(uv-.5)*k;col+=vec3(texture2D(tC,q+c*ca).r,texture2D(tC,q).g,texture2D(tC,q-c*ca).b);}col/=8.;}
@@ -87,7 +88,8 @@ export class Gfx {
       if(uFocus>.01){vec3 b=vec3(0);for(int i=0;i<12;i++){float a=float(i)*2.4;b+=texture2D(tC,uv+vec2(cos(a)/uAsp,sin(a))*sqrt(float(i)+.5)*.0045*uFocus).rgb;}col=mix(col,b/12.,smoothstep(0.,.5,uFocus));}
       vec3 bl=texture2D(tB,uv).rgb;col+=bl*(.085+.045*uOD);
       if(uRay>0.){vec2 rq=1./vec2(textureSize(tR,0));col+=.25*(texture2D(tR,uv+rq).rgb+texture2D(tR,uv-rq).rgb+texture2D(tR,uv+vec2(rq.x,-rq.y)).rgb+texture2D(tR,uv+vec2(-rq.x,rq.y)).rgb)*uRayC*.55*uRay;}
-      col*=1.18*uTint;col=mix(col,vec3(1.,.95,.9)*1.6,uFlash);
+      if(uDark>.001){float q=max(col.r,max(col.g,col.b));col=mix(col,mix(vec3(dot(col,vec3(.3,.6,.1))),col,.65)*.42,uDark*(1.-smoothstep(.7,2.4,q)));}col+=vec3(3.2,2.,4.6)*sl;
+      col*=1.18*uTint;col=col*(1.+uFlash*2.2)+vec3(1.,.93,.86)*uFlash*uFlash*.9;
       float l=dot(col,vec3(.21,.71,.08));
       col=mix(vec3(l),col,uSat+.12*uOD-.55*uLow);
       col=mix(col,col*vec3(.86,.93,1.13),smoothstep(.35,.0,l)*.8);
@@ -99,7 +101,7 @@ export class Gfx {
       col+=vec3(.45,.1,.9)*uOD*smoothstep(.16,.62,r2)*.35;
       col=mix(1.055*pow(max(col,0.),vec3(1./2.4))-.055,col*12.92,step(col,vec3(.0031308)));
       col+=(h(gl_FragCoord.xy+fract(uT)*91.)-.5)*.028;gl_FragColor=vec4(col*(1.-uFade),1.);}`, {
-      tC: { value: null }, tB: { value: null }, tR: { value: null }, uRes: { value: new THREE.Vector2() }, uT: { value: 0 }, uOD: { value: 0 }, uDmg: { value: 0 }, uSpd: { value: 0 }, uLow: { value: 0 }, uFlash: { value: 0 }, uCA: { value: 0 }, uFade: { value: 0 }, uRay: { value: 0 }, uAsp: { value: 1 }, uFocus: { value: 0 }, uSat: { value: 1.08 }, uRayC: { value: new THREE.Vector3(1, .62, .36) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uMono: { value: 0 },
+      tC: { value: null }, tB: { value: null }, tR: { value: null }, uRes: { value: new THREE.Vector2() }, uT: { value: 0 }, uOD: { value: 0 }, uDmg: { value: 0 }, uSpd: { value: 0 }, uLow: { value: 0 }, uFlash: { value: 0 }, uCA: { value: 0 }, uFade: { value: 0 }, uRay: { value: 0 }, uAsp: { value: 1 }, uFocus: { value: 0 }, uSat: { value: 1.08 }, uRayC: { value: new THREE.Vector3(1, .62, .36) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uMono: { value: 0 }, uDark: { value: 0 }, uSl: { value: new THREE.Vector3() },
       uSw: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uSwS: { value: [0, 0, 0, 0] } });
   }
   setQuality(name, resScale = 1) {
@@ -130,10 +132,11 @@ export class Gfx {
     const t = this.q.range * 2 / this.q.shadow, k = this.key; // snap to texels to stop shimmer
     const x = Math.round(p.x / (t * 4)) * t * 4, z = Math.round(p.z / (t * 4)) * t * 4; k.target.position.set(x, 0, z); k.position.copy(k.target.position).addScaledVector(SUN_KEY, 260); k.target.updateMatrixWorld();
   }
+  age(dt) { for (const l of this.lights) l.t += dt; for (const s of this.sw) s.t += dt; }
   render(dt) {
     const r = this.r, q = this.q, u = this.u, U = this.pFin.uniforms, c = this.cam; if (!this.rt) return; r.info.reset();
-    for (const l of this.lights) { l.t += dt; l.o.intensity = l.t < l.life ? l.i * (1 - l.t / l.life) ** 2 : 0; }
-    moodUniform.value.w = u.od; this.sky?.position.copy(c.position);
+    this.age(dt); for (const l of this.lights) { l.o.intensity = l.t < l.life ? l.i * (1 - l.t / l.life) ** 2 : 0; }
+    { const t = this.theme, k = 1 - u.dark * .5; this.key.intensity = t.keyI * k; this.hemi.intensity = t.hemi[2] * k; this.fill.intensity = t.fill[1] * k; this.scene.environmentIntensity = .9 * k; } moodUniform.value.w = u.od; this.sky?.position.copy(c.position);
     c.updateMatrixWorld(); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, c);
     this.vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.ivp.copy(this.vp).invert();
     const asp = c.aspect, dep = this.rt.depthTexture; let src = this.rt;
@@ -143,14 +146,14 @@ export class Gfx {
     for (let i = n - 2; i >= 0; i--) { const a = this.pUp.uniforms; a.t.value = p.texture; a.t2.value = this.bd[i].texture; a.px.value.set(1 / p.width, 1 / p.height); a.k.value = .95; blit(r, this.pUp, this.bu[i]); p = this.bu[i]; }
     const sp = _v.copy(c.position).addScaledVector(SUN_VIS, 1000).project(c); let ray = 0; const fwd = c.getWorldDirection(_w).dot(SUN_VIS);
     if (q.rays && fwd > .1) { ray = clamp((fwd - .1) * 2, 0, 1); const a = this.pRays.uniforms; a.tC.value = this.rt.texture; a.tDepth.value = dep; a.uS.value.set(sp.x * .5 + .5, sp.y * .5 + .5); a.uAsp.value = asp; blit(r, this.pRays, this.rRay); }
-    for (let i = 0; i < 4; i++) { const s = this.sw[i]; s.t += dt; let k = 0; if (s.t < s.life) { const f = s.t / s.life; _v.copy(s.p).project(c); if (_v.z < 1 && _v.z > -1) { const d = s.p.distanceTo(c.position), R = s.size / d; U.uSw.value[i].set(_v.x * .5 + .5, _v.y * .5 + .5, R * Math.sqrt(f), .02 + R * .16); k = s.s * (1 - f) * clamp(40 / d, .2, 1); } } U.uSwS.value[i] = k; }
-    U.tC.value = src.texture; U.tB.value = p.texture; U.tR.value = this.rRay.texture; U.uT.value = G.time % 100; U.uOD.value = u.od; U.uDmg.value = u.dmg; U.uSpd.value = u.speed; U.uLow.value = u.low; U.uFlash.value = u.flash; U.uCA.value = u.ca; U.uFade.value = u.fade; U.uRay.value = ray; U.uAsp.value = asp; U.uFocus.value = u.focus;
+    for (let i = 0; i < 4; i++) { const s = this.sw[i]; let k = 0; if (s.t < s.life) { const f = s.t / s.life; _v.copy(s.p).project(c); if (_v.z < 1 && _v.z > -1) { const d = s.p.distanceTo(c.position), R = s.size / d; U.uSw.value[i].set(_v.x * .5 + .5, _v.y * .5 + .5, R * Math.sqrt(f), .02 + R * .16); k = s.s * (1 - f) * clamp(40 / d, .2, 1); } } U.uSwS.value[i] = k; }
+    U.tC.value = src.texture; U.tB.value = p.texture; U.tR.value = this.rRay.texture; U.uT.value = G.time % 100; U.uOD.value = u.od; U.uDmg.value = u.dmg; U.uSpd.value = u.speed; U.uLow.value = u.low; U.uFlash.value = u.flash; U.uCA.value = u.ca; U.uFade.value = u.fade; U.uRay.value = ray; U.uAsp.value = asp; U.uFocus.value = u.focus; U.uDark.value = u.dark; U.uSl.value.set(u.slice, Math.cos(u.sliceA), Math.sin(u.sliceA));
     blit(r, this.pFin, null);
   }
   // dynamic resolution keeps frame time in budget
   adapt(ms) {
     if (!G.settings?.dynres || document.hidden || ms > 250) return; this.ft = damp(this.ft, ms, 2, .016); this.ftT += ms / 1000; if (this.ftT < 2.5) return;
-    if (this.ft > 19.5 && this.dyn > .55) { this.dyn = Math.max(.55, this.dyn - .1); this.ftT = 0; this.resize(); } else if (this.ft < 12.5 && this.dyn < 1) { this.dyn = Math.min(1, this.dyn + .05); this.ftT = -3; this.resize(); }
+    if (this.ft > 19.5 && this.dyn > .55) { this.dyn = Math.max(.55, this.dyn - .1); this.ftT = 0; this.resize(); } else if (this.ft < 12.5 && this.dyn < 1) { this.dyn = Math.min(1, this.dyn + .05); this.ftT = -3; this.resize(); } if (G.fx) G.fx.p.mul = this.q.part * clamp((this.dyn - .35) / .5, .45, 1);
   }
 }
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();

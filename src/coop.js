@@ -1,6 +1,7 @@
 // Two-player co-op. The host's browser runs the enemies and the waves; each browser runs its own pilot and decides what
 // hits it, so dashing through fire feels the same as in solo. Everything the host's machines do is mirrored as small events.
 // G.co is the lobby and the link. G.net is the same object, but only while a shared run is in progress.
+import { SUPERS } from './super.js';
 import * as THREE from 'three';
 import { G, clamp, damp, dampAngle, rand, diff } from './ctx.js';
 import { Link, CODE, coopReady } from './net.js';
@@ -9,7 +10,7 @@ import { THEMES } from './shaders.js';
 import { T } from './particles.js';
 import { FOES } from './foes.js';
 import { breach } from './boss.js';
-const $ = i => document.getElementById(i), VER = 1, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
+const $ = i => document.getElementById(i), VER = 2, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
 const ST = ['move', 'wind', 'fire', 'lunge', 'back', 'stomp', 'main', 'in', 'out'], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3();
 const GREEN = new THREE.Color(.3, 2.3, .55), VIOLET = new THREE.Color(3.4, .75, 4.2), OC = [9, 1.3, .35];
 const GUN = { vulcan: ['bullet', 13, .17, .9, [9, 4.6, 1.2], 'vulcan', .5, .85], plasma: ['plasma', 9, .16, 3, [.5, 2.6, 1.5], 'plasma', .8, 1.7], missile: ['missile', 9, .16, 4.5, [6, 2.6, .7], 'missile', .55, 1.1], rocket: ['rocket', 9, .16, 3, [7, 2.2, .5], 'rocket', .6, 1.6] };
@@ -23,11 +24,11 @@ class Ally {
   state(m) {
     const [, seq, x, y, z, vx, vy, vz, yaw, pit, ax, ay, az, fl, hp, ar, a0, a1, p0, p1, rv, nd, gx, gy, gz] = m; if (!(seq > this.seq) || ![x, y, z, vx, vy, vz, yaw, pit, ax, ay, az].every(Number.isFinite)) return; this.seq = seq; const was = this.fl; this.np.set(x, y, z); this.nv = this.nv || new THREE.Vector3(); this.nv.set(vx, vy, vz); this.ny = yaw; this.npi = pit; (this.na = this.na || new THREE.Vector3()).set(ax, ay, az); this.fl = fl; this.hp = num(hp); this.ar = num(ar); this.rv = num(rv); this.nd = clamp(num(nd), 0, 4); this.age = 0; if (gx !== undefined) this.gp.set(num(gx), num(gy), num(gz));
     const A = [ARMW[a0] || 'vulcan', ARMW[a1] || 'vulcan'], P = [SHW[p0] || 'missile', SHW[p1] || 'rocket']; if (A.join() !== this.arms.join() || P.join() !== this.pods.join()) { this.arms = A; this.pods = P; this.mech.setWeapons([...A], [...P]); } if (!this.seen) { this.seen = true; this.pos.copy(this.np); }
-    const c = this.center, on = b => fl & b && !(was & b); if (on(4)) { G.audio.at('dash', c.x, c.y, c.z, .8); if (fl & 1) G.fx.dust(x, y, z, 0, 0, 1.6, 6); } if (on(16)) { G.audio.at('odOn', c.x, c.y, c.z, 1); G.hud.tick(this.name + ' OVERDRIVE', 2); } if (on(32)) { G.fx.explode(c.x, c.y, c.z, 8); G.hud.toast('PARTNER DOWN', 'STAND NEXT TO THEM TO REPAIR', 'warn'); G.audio.play('alarm', .6); } this.down = this.dead = !!(fl & 32);
+    const c = this.center, on = b => fl & b && !(was & b); if (on(4)) { G.audio.at('dash', c.x, c.y, c.z, .8); if (fl & 1) G.fx.dust(x, y, z, 0, 0, 1.6, 6); } if (on(16)) { G.audio.at('odOn', c.x, c.y, c.z, 1); G.me.transform(c.clone(), this.mech, y); G.hud.tick(this.name + ' OVERDRIVE', 2); } if (on(32)) { G.fx.explode(c.x, c.y, c.z, 8); G.hud.toast('PARTNER DOWN', 'STAND NEXT TO THEM TO REPAIR', 'warn'); G.audio.play('alarm', .6); } this.down = this.dead = !!(fl & 32);
   }
   update(dt) {
     if (!this.nv) return; const f = this.fl, m = this.mech; this.age += dt; if (this.age < .35) this.np.addScaledVector(this.nv, dt); if (this.pos.distanceTo(this.np) > 34) this.pos.copy(this.np); else this.pos.lerp(this.np, 1 - Math.exp(-15 * dt)); this.vel.copy(this.age < .35 ? this.nv : _z); this.yaw = dampAngle(this.yaw, this.ny, 18, dt); this.pitch = damp(this.pitch, this.npi, 18, dt); this.aim.lerp(this.na, 1 - Math.exp(-18 * dt)); this.center.set(this.pos.x, this.pos.y + 5, this.pos.z);
-    m.od = damp(m.od, f & 16 ? 1 : 0, 6, dt); this.en.value.copy(GREEN).lerp(VIOLET, clamp(m.od * 1.3, 0, 1)); m.dmg = clamp(1 - this.hp - .25, 0, 1) * 1.1; m.crouch.t = this.down ? 1.8 : 0; if (f & 64) m.spinV[0] = Math.max(m.spinV[0], 30); if (f & 128) m.spinV[1] = Math.max(m.spinV[1], 30);
+    if (f & 16 && !this.dead) G.me.burning(dt, m, this.pos, this.vel, !!(f & 1)); m.od = damp(m.od, f & 16 ? 1 : 0, 6, dt); this.en.value.copy(GREEN).lerp(VIOLET, clamp(m.od * 1.3, 0, 1)); m.dmg = clamp(1 - this.hp - .25, 0, 1) * 1.1; m.crouch.t = this.down ? 1.8 : 0; if (f & 64) m.spinV[0] = Math.max(m.spinV[0], 30); if (f & 128) m.spinV[1] = Math.max(m.spinV[1], 30);
     m.update(dt, { pos: this.pos, vel: this.vel, yaw: this.yaw, pitch: this.down ? -.5 : this.pitch, aim: this.down ? _a.set(this.pos.x + Math.sin(this.yaw) * 30, this.pos.y - 12, this.pos.z + Math.cos(this.yaw) * 30) : this.aim, ground: !!(f & 1), boosting: !!(f & 2), dash: f & 4 ? 1 : 0, jet: !!(f & 8) });
     const e = this.en.value, c = this.center; for (const q of [0, 1]) { const on = f & (q ? 128 : 64) && this.arms[q] === 'flame' && !this.down; G.audio.loop('flame' + (q + 4), on, .2, 1); if (on) { const o = m.muzzle(q, _a), d = _b.subVectors(this.aim, o).normalize(); for (let i = G.fx.p.n(2); i > 0; i--) { const k = rand(62, 86); G.fx.p.add(T.FIRE, o.x, o.y, o.z, d.x * k + rand(-5, 5), d.y * k + rand(-3, 6), d.z * k + rand(-5, 5), rand(.38, .62), .5, rand(2.6, 4.4), 1, .9, .75, 1, 1.1, 8, 1, rand(-3, 3)); } } }
     if (f & 256) { const q = this.pods[0] === 'grapple' ? 0 : 1, o = m.nodeWorld('grapple' + q, 0, .72, 1.6, _a); G.fx.s.add(o.x, o.y, o.z, this.gp.x, this.gp.y, this.gp.z, .16, .35, .36, .4, 2); G.fx.s.add(o.x, o.y, o.z, this.gp.x, this.gp.y, this.gp.z, .07, e.r * 2, e.g * 2, e.b * 2, 1); }
@@ -108,7 +109,7 @@ export class Coop {
   emitProps() { this.emit(['props', G.world.props.filter(p => p.alive).map(p => [p.id, p.k, r2(p.x), r2(p.z), r2(p.seed)])]); }
   // ---- both: what this pilot does ----
   fired(o) { if (o.w === 'shot' || !own(GUN, o.w)) return; this.emit(['a', o.w, r2(o.p), r2(o.v), o.tgt?.id ?? 0, G.player.odT > 0 ? 1 : 0]); }
-  dealt(e, d, o) { const k = e.id + '|' + (o.comp ?? -1), a = this.dmg.get(k); if (a) { a[0] += d; if ((o.knock || 0) > a[1]) { a[1] = o.knock; a[2] = o.dx || 0; a[3] = o.dy || 0; a[4] = o.dz || 0; } a[5] = a[5] || (o.crit ? 1 : 0); } else this.dmg.set(k, [d, o.knock || 0, o.dx || 0, o.dy || 0, o.dz || 0, o.crit ? 1 : 0]); }
+  dealt(e, d, o) { const k = e.id + '|' + (o.comp ?? -1), a = this.dmg.get(k); if (a) { a[0] += d; if ((o.knock || 0) > a[1]) { a[1] = o.knock; a[2] = o.dx || 0; a[3] = o.dy || 0; a[4] = o.dz || 0; } a[5] = a[5] || (o.crit ? 1 : 0); if (o.cut) { a[6] = o.cut.x; a[7] = o.cut.y; a[8] = o.cut.z; } if (o.burnt) a[9] = 1; } else this.dmg.set(k, [d, o.knock || 0, o.dx || 0, o.dy || 0, o.dz || 0, o.crit ? 1 : 0, o.cut?.x || 0, o.cut?.y || 0, o.cut?.z || 0, o.burnt ? 1 : 0]); }
   // ---- guest: puppets ----
   snap(m) {
     if (!(m[1] > (this.eseq ?? -1)) || !Array.isArray(m[4])) return; this.eseq = m[1]; this.sn = G.time; this.left = num(m[2]) | 0; G.game.score = num(m[3]); for (const r of m[4]) { const e = G.enemies.list.find(q => q.id === r[0]); if (!e || e.dying) continue; const x = r[14]; e.tp.set(num(r[1]), num(r[2]), num(r[3])); e.ty = num(r[4]); e.vel.set(num(r[5]), num(r[6]), num(r[7])); e.hp = Math.max(1, num(r[8]) * e.max); if (e.shM) e.sh = num(r[9]) * e.shM; e.st = ST[r[10]] || 'move'; e.sT = num(r[11]); e.glow = Math.max(e.glow, num(r[12])); e.tgt = r[13] ? G.me : this.ally; e.x = Array.isArray(x) ? x.map(num) : [0, 0]; e.tl = Array.isArray(r[15]) ? r[15] : null; e.age = 0;
@@ -147,7 +148,7 @@ const ON = {
   f: guestOnly((c, m) => { const [, id, ...a] = m; if (!own(FXT, id)) return; const [o, k] = FXT[id](); if (id === 'sk') a[0] = V(a[0]).clone(); if ((id === 'at' || id === 'pl' || id === 'lo') && typeof a[0] !== 'string') return; o[k](...a); }),
   sp: guestOnly((c, m) => { const [, id, ty, x, y, z, yaw, elite, tier, max] = m; if (!own(FOES, ty) || foe(id)) return; const e = G.enemies.spawn(ty, num(x), num(z), { y: num(y), elite: ['SHIELDED', 'OVERCLOCKED', 'VOLATILE'].includes(elite) ? elite : undefined, tier: num(tier) || undefined }); e.id = id; const k = num(max) / e.max || 1; e.max = e.hp = num(max) || e.max; if (e.shM) e.sh = e.shM = e.max * .6; if (e.comps) for (const q of e.comps) q.hp = q.max = q.max * k; e.p.set(num(x), num(y), num(z)); e.tp = e.p.clone(); e.yaw = e.ty = num(yaw); e.age = -1; e.tgt = c.ally; e.pitch = e.pitch || 0; if (e.F.fly && !e.boss) G.fx.plasmaBurst(e.p.x, e.p.y, e.p.z, 2.4, 1.6, .5, .3); }),
   q: guestOnly((c, m) => { if (own(FOES, m[1])) { G.enemies.queueSpawn(m[1], num(m[2]), num(m[3]), { delay: num(m[4]) }); G.enemies.queue.at(-1).net = true; } }),
-  k: guestOnly((c, m) => { const e = foe(m[1]); if (!e || e.dead) return; e.p.set(num(m[3]), num(m[4]), num(m[5])); G.enemies.kill(e, { net: !m[2] }); }),
+  k: guestOnly((c, m) => { const e = foe(m[1]); if (!e || e.dead) return; e.p.set(num(m[3]), num(m[4]), num(m[5])); G.enemies.kill(e, { net: !m[2], cut: Array.isArray(m[6]) ? V(m[6]).clone().normalize() : undefined, w: m[7] === 1 ? 'rubble' : undefined, burnt: m[7] === 2 }); }),
   bd: guestOnly((c, m) => { const e = foe(m[1]); if (e && !e.dying) G.enemies.bossDeath(e); }),
   c: guestOnly((c, m) => { const e = foe(m[1]), q = e?.comps?.[m[2]]; if (q && !q.dead) G.enemies.breakComp(e, q); }),
   clr: guestOnly(() => { G.combat.pool.push(...G.combat.ep); G.combat.ep.length = 0; }),
@@ -161,10 +162,13 @@ const ON = {
   props: guestOnly((c, m) => { if (Array.isArray(m[1])) G.world.setProps(m[1]); }),
   over: guestOnly(c => c.finish()),
   // guest to host
-  d: hostOnly((c, m) => { const e = foe(m[1]); if (!e) return; const a = m.slice(2).map(num); G.enemies.damage(e, Math.max(0, a[1]), { net: true, aux: true, comp: a[0], knock: a[2], dx: a[3], dy: a[4], dz: a[5], crit: !!a[6] }); }),
+  d: hostOnly((c, m) => { const e = foe(m[1]); if (!e) return; const a = m.slice(2).map(num); G.enemies.damage(e, Math.max(0, a[1]), { net: true, aux: true, comp: a[0], knock: a[2], dx: a[3], dy: a[4], dz: a[5], crit: !!a[6], cut: a[7] || a[8] || a[9] ? V(a.slice(7, 10)).clone().normalize() : undefined, burnt: !!a[10] }); }),
   g: hostOnly((c, m) => { const e = foe(m[1]); if (!e || e.boss) return; e.vel.set(num(m[2]), num(m[3]), num(m[4])); e.stag = Math.max(e.stag, num(m[5])); }),
   // either way
   pr(c, m) { const p = G.world.props.find(p => p.id === m[1]); if (p) G.world.hitProp(p, 1e9, true); },
+  su(c, m) { if (own(SUPERS, m[1]) && !c.ally.dead) { G.sup.start(m[1], c.ally, clamp(num(m[2]), 0, 1)); G.hud.tick(c.ally.name + ': ' + SUPERS[m[1]].name, 2); } },
+  cut(c, m) { const s = G.world.structs.find(s => s.id === m[1]), n = V(m[2]).clone(); if (s && !s.down && n.lengthSq() > .5) G.world.ruins.cut(s, n.normalize(), num(m[3]), { x: num(m[4]?.[0]), z: num(m[4]?.[1]) }, { hot: !!m[5], net: true }); },
+  oc(c, m) { G.ocean?.split(clamp(num(m[1]), -200, 200), num(m[2])); },
   rev() { if (G.me.down) G.me.rise(.45); },
   a(c, m) { const w = m[1]; if (!own(GUN, w)) return; const [k, len, wide, life, col, snd, vol, mz] = GUN[w], p = V(m[2]).clone(), v = V2(m[3]).clone(), l = v.length() || 1, od = m[5], A = c.ally; G.combat.shoot({ ghost: true, p, v, dmg: 0, k, len, wide, life, c: od ? (k === 'plasma' ? [4, 1, 5] : [7, 1.6, 9]) : col, w, r: k === 'plasma' ? 1.3 : .7, blast: { plasma: 8.5, missile: 7, rocket: 8 }[w] || 0, tgt: foe(m[4]) || null, turn: 5.5, acc: w === 'missile' ? 150 : w === 'rocket' ? 190 : 0, max: w === 'missile' ? 165 : 260 }); G.fx.muzzle(p.x, p.y, p.z, v.x / l, v.y / l, v.z / l, mz); G.audio.at(snd, p.x, p.y, p.z, vol); for (const q of [0, 1]) if (A.arms[q] === w) A.mech.rec[q].kick(w === 'vulcan' ? 2.6 : 13); if (w === 'missile' || w === 'rocket') { const q = A.pods.indexOf(w); if (q >= 0) { A.mech.podRec[q].kick(7); A.mech.hatch[q] = 1; } } },
   sg(c, m) { const p = V(m[1]).clone(), d = V2(m[2]).clone(); for (let i = 0; i < 12; i++) { const v = _b.set(d.x + rand(-.055, .055), d.y + rand(-.045, .045), d.z + rand(-.055, .055)).multiplyScalar(340); G.combat.shoot({ ghost: true, p, v, dmg: 0, k: 'pellet', c: m[3] ? [8, 1.8, 9] : [10, 3.6, .8], len: 7, wide: .15, life: .32, w: 'shot' }); } G.fx.muzzle(p.x, p.y, p.z, d.x, d.y, d.z, 2.5); G.audio.at('shotgun', p.x, p.y, p.z, .9); for (const q of [0, 1]) if (c.ally.arms[q] === 'shot') { c.ally.mech.rec[q].kick(24); c.ally.mech.pump[q] = 1; } },
