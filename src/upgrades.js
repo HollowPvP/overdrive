@@ -1,9 +1,27 @@
 import { G, pick } from './ctx.js';
 export const RAR = [{ n: 'STANDARD', c: '#c9cdd2' }, { n: 'ADVANCED', c: '#4fb4ff' }, { n: 'EXPERIMENTAL', c: '#c08bff' }, { n: 'PROTOTYPE', c: '#ff9a2e' }];
-export const baseStats = () => ({ dmg: 1, rate: 1, crit: .05, critMul: 2, pen: 0, explosive: 0, chain: 0, burn: 0, ricochet: 0, railSplit: 0, napalm: 0, missiles: 6, rockets: 8, blast: 1, mag: 1, reload: 1, hp: 1000, armor: 500, shield: 0, res: 0, repair: 0, drones: 0, droneDmg: 1, revive: 0, overload: 0, boost: 1, regen: 1, airDash: 1, jet: 1, boostCost: 1, dashInv: 0, dashReload: 0, ram: 0, wake: 0, slam: 1, evadeSlow: 0, odDur: 8, odGain: 1, odDmg: 1.6, odVent: 0, odExtend: 0, chainReact: 0, leech: 0, magnet: 1, salvage: 1, melee: 1, sniper: 0, meleeHeal: 0, sec: 1, autoMis: 0, autoRoc: 0, autoFlame: 0, cluster: 0, painted: 0, reel: 0, cutwave: 0, parry: 0, breach: 0, overcoil: 0, sky: 0, choke: 0, quake: 0, bulwark: 0 });
-// id, name, category, rarity, max stacks, text, effect, synergies, the mechs it fits (all of them if left out)
+export const baseStats = () => ({ dmg: 1, rate: 1, crit: .05, critMul: 2, pen: 0, explosive: 0, chain: 0, burn: 0, ricochet: 0, railSplit: 0, napalm: 0, missiles: 6, rockets: 8, blast: 1, mag: 1, reload: 1, hp: 1000, armor: 500, shield: 0, res: 0, repair: 0, drones: 0, droneDmg: 1, revive: 0, overload: 0, boost: 1, regen: 1, airDash: 1, jet: 1, boostCost: 1, dashInv: 0, dashReload: 0, ram: 0, wake: 0, slam: 1, evadeSlow: 0, odDur: 8, odGain: 1, odDmg: 1.6, odVent: 0, odExtend: 0, chainReact: 0, leech: 0, magnet: 1, salvage: 1, melee: 1, sniper: 0, meleeHeal: 0, sec: 1, autoMis: 0, autoRoc: 0, autoFlame: 0, cluster: 0, painted: 0, reel: 0, cutwave: 0, parry: 0, breach: 0, overcoil: 0, sky: 0, choke: 0, quake: 0, bulwark: 0, pri: '', alt: '', size: 1, needle: 0, scrap: 0, collapse: 0, storms: 0, decoy: 0, rage: 0, jackpot: 0, stasis: 0, mirror: 0, mist: 0, pyro: 0, cryo: 0, sentry: 0, bombs: 0, profit: 0, giant: 0, skyfall: 0, refund: 0 });
+const grow = (S, k) => { S.size = k; G.player.mech.size(k); G.net?.emit(['sz', k]); };
+// id, name, category, rarity, max stacks, text, effect, synergies, the mechs it fits (all of them if left out),
+// and for upgrades that rule each other out, the slot they share: L and R rebuild a mouse button, size changes the frame
 const GUNS = ['vanguard', 'lynx', 'bastion'], SHOTS = [...GUNS, 'longbow'], HITS = [...GUNS, 'ronin'];
 export const UPG = [
+  // rebuilds of the left button
+  ['c_beam', 'Sunlance', 'CONVERSION', 2, 1, 'Your cannons become two solid beams. They never reload, and burn up to 2.7 times harder the longer you hold them on one machine.', S => S.pri = 'beam', ['burn', 'arc', 'rate'], ['vanguard', 'bastion'], 'L'],
+  ['c_flak', 'Flak Barrage', 'CONVERSION', 2, 1, 'Your cannons fire heavy shells that burst beside anything they pass. You no longer need to hit.', S => S.pri = 'flak', ['blast', 'mag', 'rate'], ['vanguard', 'bastion'], 'L'],
+  ['c_saw', 'Saw Launcher', 'CONVERSION', 2, 1, 'You fire spinning saws. They cut through machines, leap to the next one and bounce off walls.', S => S.pri = 'saw', ['arc', 'exp', 'cryo'], GUNS, 'L'],
+  ['c_dragon', "Dragon's Breath", 'CONVERSION', 2, 1, 'Every shell is a wall of fire that burns everything ahead of you, including incoming shots.', S => S.pri = 'dragon', ['pyro', 'choke', 'sky'], ['lynx'], 'L'],
+  ['c_slug', 'Siege Slugs', 'CONVERSION', 2, 1, 'One enormous explosive slug per shell. Your shotguns now reach right across the map.', S => S.pri = 'slug', ['blast', 'crit', 'jack'], ['lynx'], 'L'],
+  ['c_disc', 'Thrown Blades', 'CONVERSION', 2, 1, 'You throw your blades. They cut everything on the way out, and again on the way back.', S => S.pri = 'disc', ['rate', 'arc', 'dmg'], ['ronin'], 'L'],
+  ['c_whirl', 'Whirlwind', 'CONVERSION', 2, 1, 'Hold to spin. Cuts everything around you without stopping, and swats shots out of the air.', S => S.pri = 'whirl', ['burn', 'arc', 'parry'], ['ronin'], 'L'],
+  ['c_hole', 'Singularity Cannon', 'CONVERSION', 2, 1, 'Your plasma opens black holes. They drag machines into a pile, crush them and then burst.', S => S.pri = 'hole', ['blast', 'c_prism', 'mag'], ['longbow'], 'L'],
+  ['c_storm', 'Storm Caster', 'CONVERSION', 2, 1, 'Your plasma cannon becomes a lightning gun. It strikes instantly and jumps to four more machines.', S => S.pri = 'storm', ['blast', 'rate', 'mag'], ['longbow'], 'L'],
+  // rebuilds of the right button
+  ['c_nuke', 'The Big One', 'CONVERSION', 2, 1, 'Your missile salvo becomes a single warhead. Extra missiles make it bigger. Stand back.', S => S.alt = 'nuke', ['mis', 'blast', 'sec'], ['vanguard'], 'R'],
+  ['c_mines', 'Jumping Mines', 'CONVERSION', 2, 1, 'Your rockets become mines. Scatter them, and they leap at whatever comes near.', S => S.alt = 'mines', ['mis', 'blast', 'sec'], ['lynx'], 'R'],
+  ['c_blink', 'Phase Cut', 'CONVERSION', 2, 1, 'Your grapple becomes a teleport. Appear behind your target, cutting everything on the way through.', S => S.alt = 'blink', ['sec', 'dmg', 'crit'], ['ronin'], 'R'],
+  ['c_prism', 'Prism Railgun', 'CONVERSION', 2, 1, 'Your railgun beam folds off whatever it hits and strikes up to five more machines.', S => S.alt = 'prism', ['coil', 'breach', 'pen'], ['longbow'], 'R'],
+  ['c_magma', 'Volcano Slam', 'CONVERSION', 2, 1, 'Your slam splits the ground open. It throws lava bombs and leaves a burning crater.', S => S.alt = 'magma', ['slam', 'blast', 'quake'], ['bastion'], 'R'],
   ['dmg', 'Depleted Cores', 'OFFENSE', 0, 5, 'Everything you do deals +15% damage.', S => S.dmg += .15, []],
   ['rate', 'Cyclic Accelerator', 'OFFENSE', 0, 4, 'Your primary attack is 14% faster.', S => S.rate += .14, ['arc', 'exp']],
   ['mag', 'Extended Feeds', 'OFFENSE', 0, 3, '+35% magazine and heat capacity, +15% reload speed.', S => { S.mag += .35; S.reload += .15; }, [], SHOTS],
@@ -43,7 +61,29 @@ export const UPG = [
   ['ode', 'Perpetual Engine', 'ULTIMATE', 3, 1, 'Kills during Overdrive extend it by 0.6 seconds.', S => S.odExtend = .6, ['odd', 'react', 'odx']],
   ['phx', 'Phoenix Protocol', 'DEFENSE', 3, 1, 'Once per run, rebuild at 50% hull instead of dying.', S => S.revive = 1, []],
   ['god', 'Forbidden Core', 'OFFENSE', 3, 1, '+50% damage and a 25% faster primary, but -30% max hull.', S => { S.dmg += .5; S.rate += .25; S.hp *= .7; G.player.hp = Math.min(G.player.hp, S.hp); }, ['rate', 'leech']],
+  // one of a kind
+  ['needle', 'Smart Rounds', 'OFFENSE', 3, 1, 'Your bullets steer themselves into the nearest machine.', S => S.needle = 1, ['rate', 'exp', 'crit'], GUNS],
+  ['cryo', 'Cryo Cells', 'OFFENSE', 2, 2, 'Your hits build up cold. A frozen machine cannot move and takes 60% more damage. Bosses take 30% more.', S => S.cryo++, ['rate', 'crit']],
+  ['jack', 'Jackpot', 'OFFENSE', 2, 3, 'Every hit has a 2% chance to deal ten times the damage.', S => S.jackpot++, ['rate', 'crit']],
+  ['rage', 'Last Stand', 'OFFENSE', 1, 2, 'The lower your hull, the harder you hit, up to +90%.', S => S.rage += .9, ['phx', 'ovl']],
+  ['profit', 'War Profiteer', 'OFFENSE', 1, 1, 'Deal 2% more damage for every 5 salvage you are carrying, up to +60%. Spending it costs you.', S => S.profit = 1, ['leech']],
+  ['giant', 'Giant Slayer', 'OFFENSE', 1, 2, 'Deal 30% more damage to bosses, sieges and elites.', S => S.giant++, ['pen', 'dmg']],
+  ['pyro', 'Wildfire', 'OFFENSE', 2, 2, 'Burning machines explode when they die, and set fire to everything around them.', S => S.pyro++, ['burn', 'aflm', 'react']],
+  ['mist', 'Red Mist', 'OFFENSE', 2, 1, 'For 3 seconds after a kill, you fire 35% faster and use no ammunition.', S => S.mist = 1, ['rate', 'mag']],
+  ['coll', 'Collapse Protocol', 'ULTIMATE', 3, 2, 'One kill in five leaves a black hole that drags the rest of them in.', S => S.collapse++, ['react', 'blast']],
+  ['refund', 'Residual Charge', 'ULTIMATE', 1, 2, 'Your next ultimate starts 25% charged.', S => S.refund += 25, ['odg', 'odx']],
+  ['mirror', 'Mirror Plating', 'DEFENSE', 2, 2, 'One shot in four bounces off you and flies back at the enemy.', S => S.mirror++, ['res', 'armor']],
+  ['stasis', 'Stasis Field', 'DEFENSE', 2, 1, 'Enemy shots slow to half speed when they get close to you.', S => S.stasis = 1, ['evs', 'mirror']],
+  ['titan', 'Titan Frame', 'DEFENSE', 3, 1, 'Your mech grows by a third. +70% hull and armor, +25% damage, 8% slower, and much easier to hit.', S => { S.hp *= 1.7; S.armor *= 1.7; S.dmg += .25; S.boost *= .92; G.player.hp = Math.min(S.hp, G.player.hp * 1.7); G.player.armor = S.armor; grow(S, 1.34); }, ['armor', 'hull'], undefined, 'size'],
+  ['pocket', 'Pocket Frame', 'MOBILITY', 3, 1, 'Your mech shrinks by a third. 20% faster, one more air dash and hard to hit, with 25% less hull.', S => { S.boost += .2; S.airDash++; S.hp *= .75; G.player.hp = Math.min(S.hp, G.player.hp); grow(S, .66); }, ['boost', 'air'], undefined, 'size'],
+  ['decoy', 'Volatile Decoy', 'MOBILITY', 1, 3, 'Each dash leaves a hologram behind that explodes a moment later.', S => S.decoy++, ['ram', 'blast', 'air']],
+  ['bombs', 'Bomb Bay', 'MOBILITY', 2, 2, 'Boosting drops a trail of bombs behind you.', S => S.bombs++, ['blast', 'regen', 'boost']],
+  ['fall', 'Skyfall Landing', 'MOBILITY', 1, 2, 'Landing from a height hits the ground like a bomb.', S => S.skyfall++, ['air', 'blast'], ['vanguard', 'ronin', 'longbow', 'lynx']],
+  ['box', 'Black Box', 'DEFENSE', 2, 3, 'Install two random upgrades, sight unseen.', () => G.game.gift(2), []],
   // weapons that fire themselves
+  ['scrap', 'Scrap Halo', 'AUTOMATIC', 1, 2, 'Each kill adds a blade of wreckage that circles you. Hold up to 7, plus 3 more with a second stack.', S => S.scrap++, ['ram', 'rate']],
+  ['thun', 'Thunderhead', 'AUTOMATIC', 2, 3, 'Lightning strikes a nearby machine every few seconds.', S => S.storms++, ['arc', 'blast']],
+  ['sentry', 'Sentry Dropper', 'AUTOMATIC', 1, 3, 'Every 9 seconds you set down a turret that fights for 26 seconds. More stacks, more turrets.', S => S.sentry++, ['drone', 'droned']],
   ['amis', 'Autonomous Hydra', 'AUTOMATIC', 1, 3, 'A missile rack launches homing missiles on its own.', S => S.autoMis++, ['blast', 'aroc'], ['ronin', 'longbow', 'lynx', 'bastion']],
   ['aroc', 'Hailstorm Turret', 'AUTOMATIC', 1, 3, 'A rocket pod fires at the nearest machine on its own.', S => S.autoRoc++, ['blast', 'amis'], ['vanguard', 'ronin', 'longbow', 'bastion']],
   ['aflm', 'Cinder Vents', 'AUTOMATIC', 1, 3, 'Flamethrowers burn any machine that gets close.', S => S.autoFlame++, ['burn', 'ram']],
@@ -60,9 +100,12 @@ export const UPG = [
   ['choke', 'Choked Bores', 'SIGNATURE', 0, 2, 'Your shotguns are tighter and reach further.', S => S.choke++, ['ric', 'pen'], ['lynx']],
   ['quake', 'Aftershock', 'SIGNATURE', 1, 2, 'Your slam is followed by a second, wider one.', S => S.quake++, ['slam', 'sec'], ['bastion']],
   ['bulw', 'Bulwark', 'SIGNATURE', 1, 2, 'Your slam restores 45 armor for each machine it hits.', S => S.bulwark++, ['slam', 'armor'], ['bastion']],
-].map(a => ({ id: a[0], name: a[1], cat: a[2], rar: a[3], max: a[4], text: a[5], fx: a[6], syn: a[7], fits: a[8] }));
+].map(a => ({ id: a[0], name: a[1], cat: a[2], rar: a[3], max: a[4], text: a[5], fx: a[6], syn: a[7], fits: a[8], slot: a[9] }));
+// upgrades that would do nothing for a rebuilt weapon
+const DEAD = { beam: ['mag', 'ric', 'drel', 'needle'], flak: ['ric', 'needle', 'exp', 'arc'], saw: ['ric', 'needle'], dragon: ['ric', 'needle', 'exp', 'arc', 'burn'], slug: ['ric', 'needle', 'choke', 'exp', 'arc', 'burn'], disc: ['cutw', 'parry'], whirl: ['cutw'], hole: ['nap'], storm: [], nuke: ['clus'], mines: [], blink: ['reel'], prism: [], magma: [] };
 export function roll(owned, wave, n = 3, mech = 'vanguard') {
-  const fit = UPG.filter(u => !u.fits || u.fits.includes(mech));
+  const has = s => UPG.some(u => u.slot === s && owned[u.id]), off = Object.entries(owned).flatMap(([k]) => DEAD[k.slice(2)] || []), fit = UPG.filter(u => (!u.fits || u.fits.includes(mech)) && !off.includes(u.id) && !(u.slot === 'size' && has('size')) && !(u.id === 'box' && wave < 3)), conv = u => u.cat === 'CONVERSION';
   const out = [], luck = Math.min(1, wave / 18); const wt = [1 - luck * .5, .62 + luck * .35, .2 + luck * .4, .05 + luck * .16];
-  while (out.length < n) { const pool = fit.filter(u => (owned[u.id] || 0) < u.max && !out.includes(u)); if (!pool.length) break; const ws = pool.map(u => wt[u.rar] * (u.cat === 'SIGNATURE' ? 1.7 : 1) * (u.syn.some(s => owned[s]) ? 1.9 : 1)); let r = Math.random() * ws.reduce((a, b) => a + b, 0), i = 0; while ((r -= ws[i]) > 0 && i < pool.length - 1) i++; out.push(pool[i]); } return out;
+  if (wave % 3 === 1 || wave % 5 === 0) { const c = fit.filter(u => conv(u) && !has(u.slot)); if (c.length) out.push(pick(c)); }
+  while (out.length < n) { const pool = fit.filter(u => (owned[u.id] || 0) < u.max && !out.includes(u)); if (!pool.length) break; const ws = pool.map(u => (conv(u) ? has(u.slot) ? .1 : .4 : wt[u.rar]) * (u.cat === 'SIGNATURE' ? 1.7 : 1) * (u.syn.some(s => owned[s]) ? 1.9 : 1)); let r = Math.random() * ws.reduce((a, b) => a + b, 0), i = 0; while ((r -= ws[i]) > 0 && i < pool.length - 1) i++; out.push(pool[i]); } return out.sort(() => Math.random() - .5);
 }

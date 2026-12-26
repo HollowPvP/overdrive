@@ -15,9 +15,9 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 | Bastion | Juggernaut | Siege vulcans | Ground slam | WORLD ENDER |
 
 - Damage charges the ultimate. Using it also starts Overdrive: eight seconds of extra speed, damage and fire rate.
-- Upgrades between waves, including some that only fit one mech and weapons that fire themselves. Paint jobs are earned; Leaderboards, Your runs, lists what each one needs.
+- 89 upgrades between waves. Conversions rebuild a weapon outright (beams, saws, black holes, thrown blades, a teleport), others only fit one mech or fire by themselves. The unusual ones live in `src/mods.js`. Paint jobs are earned; Leaderboards, Your runs, lists what each one needs.
 - Fourteen battlefields, almost everything in them destructible. Killing the boss every fifth wave moves you to the next one, in a shuffled order with no repeats until you have seen them all: Leviathan Deep (fought gliding on open water), Foundry District, Frozen Shipyard, Buried Kings, Neon Sprawl, Drowned Temple, The Caldera, Crystal Hollow, Orbital Ring, Mirror Flats, Cathedral of Iron, Redline Canyon, The Last Carnival and Blossom Shrine. They are defined in `src/maps1.js`, `src/maps2.js` and `src/themes.js`.
-- Bosses every fifth wave: Moloch on 5, 15, 25 and Vesper on 10, 20, 30.
+- A boss every fifth wave, drawn from six in a shuffled order: Moloch the walking fortress, Vesper the strike carrier, Ixion, Asura, Seraph and Typhon. They live in `src/bosses.js`.
 - A score card to paste into a chat.
 - Photo mode, from the pause menu.
 
