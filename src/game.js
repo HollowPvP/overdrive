@@ -1,6 +1,6 @@
 // Run state: waves, scoring, streaks, salvage, upgrades.
 import * as THREE from 'three';
-import { G, rand, pick, clamp } from './ctx.js';
+import { G, rand, pick, clamp, diff } from './ctx.js';
 import { FRAMES } from './mech.js';
 import { SUPERS } from './super.js';
 import { owned as unlocked, UNLOCKS } from './unlocks.js';
@@ -49,6 +49,6 @@ export class Game {
   }
   // Writes the run into the service record. Abandoned runs count too, so progress is never thrown away.
   bank() {
-    if (this.banked || !this.wave) return; this.banked = true; const had = unlocked(); const s = this.stats, r = this.rec, nw = {}; const acc = s.shots ? Math.min(100, s.hits / s.shots * 100) : 0; const cur = { score: this.co ? 0 : this.score, wave: this.co ? 0 : this.wave, kills: s.kills, dmg: s.dmg, streak: s.streak, time: s.time, bosses: s.bosses, acc: s.shots > 60 ? acc : 0 }; for (const k in cur) if (cur[k] > (r[k] || 0)) { if (r.runs) nw[k] = true; r[k] = cur[k]; } nw.first = !r.runs; r.runs = (r.runs || 0) + 1; r.tk = (r.tk || 0) + s.kills; r.moloch = (r.moloch || 0) + s.moloch; r.vesper = (r.vesper || 0) + s.vesper; if (G.world.kind === 'shipyard') r.waveIce = Math.max(r.waveIce || 0, this.wave); const fresh = unlocked().filter(u => !had.includes(u)).map(u => UNLOCKS[u]); if (!G.bot) try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { } this.last = { ...cur, score: this.score, wave: this.wave, coop: !!this.co, theirs: s.theirs || 0, mate: this.co, acc, ods: s.ods, evades: s.evades, parts: s.parts, nw, fresh, moloch: s.moloch, vesper: s.vesper };
+    if (this.banked || !this.wave) return; this.banked = true; const had = unlocked(); const s = this.stats, r = this.rec, nw = {}; const acc = s.shots ? Math.min(100, s.hits / s.shots * 100) : 0; const cur = { score: this.co ? 0 : this.score, wave: this.co ? 0 : this.wave, kills: s.kills, dmg: s.dmg, streak: s.streak, time: s.time, bosses: s.bosses, acc: s.shots > 60 ? acc : 0 }; for (const k in cur) if (cur[k] > (r[k] || 0)) { if (r.runs) nw[k] = true; r[k] = cur[k]; } nw.first = !r.runs; r.runs = (r.runs || 0) + 1; if (this.score > 0) r.log = [...(r.log || []), { score: this.score, wave: this.wave, frame: G.player.mech.frame, diff: diff(), at: Date.now(), ...(this.co ? { co: 1 } : {}) }].sort((a, b) => b.score - a.score).slice(0, 10); r.tk = (r.tk || 0) + s.kills; r.moloch = (r.moloch || 0) + s.moloch; r.vesper = (r.vesper || 0) + s.vesper; if (G.world.kind === 'shipyard') r.waveIce = Math.max(r.waveIce || 0, this.wave); const fresh = unlocked().filter(u => !had.includes(u)).map(u => UNLOCKS[u]); if (!G.bot) try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { } this.last = { ...cur, score: this.score, wave: this.wave, coop: !!this.co, theirs: s.theirs || 0, mate: this.co, acc, ods: s.ods, evades: s.evades, parts: s.parts, nw, fresh, moloch: s.moloch, vesper: s.vesper };
   }
 }

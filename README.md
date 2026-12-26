@@ -15,7 +15,7 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 | Bastion | Juggernaut | Siege vulcans | Ground slam | WORLD ENDER |
 
 - Damage charges the ultimate. Using it also starts Overdrive: eight seconds of extra speed, damage and fire rate.
-- Upgrades between waves, including some that only fit one mech and weapons that fire themselves. Paint jobs are earned; Records lists what each one needs.
+- Upgrades between waves, including some that only fit one mech and weapons that fire themselves. Paint jobs are earned; Leaderboards, Your runs, lists what each one needs.
 - Two battlefields, which take turns from one run to the next: the Foundry District and the Frozen Shipyard, where vents under the ice throw anything standing on them.
 - Bosses every fifth wave: Moloch on 5, 15, 25 and Vesper on 10, 20, 30.
 - A score card to paste into a chat.
@@ -71,7 +71,9 @@ npm run dev
 
 Settings has Low, Medium, High and Ultra, a resolution scale, and dynamic resolution (on by default). Check that hardware acceleration is enabled in the browser's system settings.
 
-## Leaderboard
+## Leaderboards
+
+The page has two tabs. Everyone shows scores players chose to post. Your runs shows this browser's ten best runs, personal bests and paint unlocks.
 
 Scores live in a free Firebase project (Cloud Firestore, Spark plan). The project id is in `src/board.js`; set it to an empty string to switch the leaderboard off. `firestore.rules` decides what can be written, and is published in the Firebase console under Firestore, Rules. Players can add scores but never edit or delete them. To remove an entry, open Firestore, Data, `boards/all/scores` and delete the document.
 
