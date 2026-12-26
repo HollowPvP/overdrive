@@ -28,6 +28,11 @@ const H = {
     if(k>.72){float s=smoothstep(.2,.35,abs(fract(p.w*9.)-.5));float m=step(.1,p.z)*step(p.z,.9)*step(.1,p.w)*step(p.w,.9);h-=.4*s*m;ao*=1.-.55*s*m;}
     else if(k<.12){float s=.5+.5*cos(p.z*40.);h+=s*.18;ao*=.8+.2*s;}
     vec2 c=fract(vUv*24.)-.5;if(p.x<.024&&p.x>.012){float d=length(c);h+=.25*smoothstep(.28,.18,d);}`,
+  // armour of the big machines: broad smooth plates, thin joints, a vent or a line of bolts here and there
+  titan: /* glsl */`vec4 p=bsp(vUv,4,.53);vec4 s=bsp(vUv,7,.19);float r=h1(vec2(p.y,7.)),sub=step(.74,r);float g=smoothstep(0.,.005,p.x-.0012),gs=mix(1.,smoothstep(0.,.0035,s.x-.0006),sub*.7);
+    h=.66+.3*min(g,gs)+(h1(vec2(p.y,3.))-.5)*.09;ao=mix(.5,1.,smoothstep(0.,.008,p.x))*mix(.82,1.,gs);tint=.93+.14*h1(vec2(p.y,9.));
+    if(r<.14){float v=smoothstep(.25,.4,abs(fract(p.w*8.)-.5));float m=step(.2,p.z)*step(p.z,.8)*step(.25,p.w)*step(p.w,.75);h-=.3*v*m;ao*=1.-.5*v*m;}
+    vec2 c=fract(vUv*32.)-.5;if(p.x<.02&&p.x>.009&&r>.3&&r<.6){h+=.2*smoothstep(.28,.16,length(c));}`,
   concrete: /* glsl */`vec2 q=vUv*vec2(2.,4.);vec2 e=min(fract(q),1.-fract(q));float d=min(e.x*.5,e.y*.25);float g=smoothstep(.002,.006,d);
     float n=tf(vUv,8.);float cr=abs(tf(vUv+.31,5.)-.5);float ck=smoothstep(.012,.0,cr)*smoothstep(.45,.62,tn(vUv*5.,5.));
     h=.55+.22*g+.25*n-.5*ck-.3*smoothstep(.72,.8,tn(vUv*48.,48.));ao=mix(.55,1.,g)*(1.-.6*ck);tint=.85+.3*h1(floor(q)+3.);
@@ -40,7 +45,7 @@ const H = {
 export function makeTextures(r, size = 1024) {
   const out = {}, aniso = Math.min(8, r.capabilities.getMaxAnisotropy());
   const opt = (type) => ({ type, format: THREE.RGBAFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
-  const strength = { armor: 1.1, metal: 1.5, concrete: 2.2, floor: 2.6 };
+  const strength = { armor: 1.1, metal: 1.5, titan: 1.2, concrete: 2.2, floor: 2.6 };
   for (const k in H) {
     const hrt = new THREE.WebGLRenderTarget(size, size, { ...opt(THREE.HalfFloatType), minFilter: THREE.LinearFilter });
     const m1 = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: COMMON + `void main(){float h=.5,ao=1.,tint=1.;${H[k]} gl_FragColor=vec4(h,ao,tint,1.);}`, depthTest: false });

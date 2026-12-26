@@ -17,7 +17,7 @@ export function hit(e, o) {
   if (v.hole && w === 'rail' && M.hc <= 0) { M.hc = 2.6; hole(e.c, 1.15); }
   if (v.winter && w === 'rail' && e.frz > G.time && !(e.wnt > G.time)) { e.wnt = G.time + 1.2; const c = e.c.clone(); later(.06, () => { G.fx.explode(c.x, c.y, c.z, 10, { tint: [.7, 1.3, 2] }); G.fx.plasmaBurst(c.x, c.y, c.z, 9, .6, 2, 3.4); G.audio.at('glassB', c.x, c.y, c.z, 1.1, .7); G.combat.blast(c.x, c.y, c.z, 17 * G.S.blast, G.combat.dm(430), { knock: 22 }); deepFreeze(c, 28, 1.7); }); }
   if (v.comet && !G.player.ground) { const P = G.player; P.en = Math.min(100, P.en + .8); P.air = 0; }
-  if (v.harvest && !e.boss && !e.F.mini && e.hp < e.max * .3) { const P = G.player, c = e.c; P.hp = Math.min(G.S.hp, P.hp + 14); P.en = Math.min(100, P.en + 25); P.air = 0; G.fx.beam(_a.set(c.x - 9, c.y + 7, c.z), _b.set(c.x + 9, c.y - 7, c.z), .8, RED, .2); G.audio.at('sliceHit', c.x, c.y, c.z, 1, .7); o.reap = true; }
+  if (v.harvest && !e.boss && !e.F.mini && e.hp < e.max * .3) { const P = G.player, c = e.c; P.mend(14); P.en = Math.min(100, P.en + 25); P.air = 0; G.fx.beam(_a.set(c.x - 9, c.y + 7, c.z), _b.set(c.x + 9, c.y - 7, c.z), .8, RED, .2); G.audio.at('sliceHit', c.x, c.y, c.z, 1, .7); o.reap = true; }
   return v.fort && M.still > .7 ? 1.35 : 1;
 }
 export function dashed(P) {

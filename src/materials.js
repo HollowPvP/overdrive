@@ -4,7 +4,7 @@ import { FLOORS } from './floors.js';
 export const energy = { value: new THREE.Color(.25, 1.5, 2.6) };   // pilot energy colour
 export const uCut = { value: new THREE.Vector3(0, 0, -1) };        // view-space pilot position: scenery between camera and mech dithers away
 export const uTime = { value: 0 }, uCT = { value: 0 }; // uCT never wraps: cut edges remember when they were made
-export function uber(tex, { scale = .25, instanced = false, windows = false, env = 1, glow = energy, cut = false, seam = null, cover = !instanced } = {}) {
+export function uber(tex, { scale = .25, instanced = false, windows = false, env = 1, glow = energy, cut = false, seam = null, cover = !instanced, rim = 0 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, normalMap: tex.normal, envMapIntensity: env });
   m.normalMap.repeat.set(1, 1);
   m.onBeforeCompile = sh => {
@@ -40,6 +40,7 @@ export function uber(tex, { scale = .25, instanced = false, windows = false, env
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(clamp(mix(vMat.x+(.5-grun)*.45+dirt*.12,.30,gWear),.08,1.),.86,gSn);`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor=mix(max(vMat.y,0.),1.,gWear)*(1.-gSn);`)
       .replace('#include <emissivemap_fragment>', `
+      ${rim ? `totalEmissiveRadiance+=vec3(1.,.17,.05)*${rim.toFixed(2)}*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);` : ''}
       ${instanced ? `float eg=vMat.z<0.?1.:vFx.z; totalEmissiveRadiance+=(vMat.z<0.?uEnergy:vCol)*em*eg;
         totalEmissiveRadiance+=vec3(1.,.82,.62)*vFx.x*(.35+gWear);
         totalEmissiveRadiance+=vec3(3.,.5,.06)*clamp(vFx.y,0.,2.)*smoothstep(.53,.60,det2.g)*smoothstep(.66,.60,det2.g)*(.7+.3*sin(uT*17.+vFx.w*50.));`
@@ -54,7 +55,7 @@ export function uber(tex, { scale = .25, instanced = false, windows = false, env
       ${windows ? `{vec2 wu=vNormalMapUv*(1.-nat)*${(1 / scale).toFixed(3)}*vec2(.16,.24);vec2 wi=floor(wu),wf=fract(wu);float on=step(.86,h21(wi))*step(.35,vn(wi*.13+3.));
         float ms=step(abs(normalize(vNormal).y),2.);totalEmissiveRadiance+=mix(vec3(1.7,.75,.25),vec3(.5,.9,1.3),step(.93,h21(wi+5.)))*on*step(.2,wf.x)*step(wf.x,.8)*step(.3,wf.y)*step(wf.y,.7)*1.4*(1.-step(.01,em));}` : ''}`);
   };
-  m.customProgramCacheKey = () => `uber${scale}${instanced}${windows}${cut}${!!seam}${cover}`;
+  m.customProgramCacheKey = () => `uber${rim}${scale}${instanced}${windows}${cut}${!!seam}${cover}`;
   return m;
 }
 export function floorMaterial(tex, style = 'deck', o = {}) {

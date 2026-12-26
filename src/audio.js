@@ -81,6 +81,8 @@ export class Audio {
   stopLoop(k) { const l = this.loops[k]; if (!l) return; delete this.loops[k]; l.g.gain.setTargetAtTime(0, this.c.currentTime, .04); l.s.stop(this.c.currentTime + .3); }
   engine(b, j, sp, od) { if (!this.ok) return; const t = this.c.currentTime, L = this.loops, set = (l, v, r) => { if (l) { l.g.gain.setTargetAtTime(v, t, .045); l.s.playbackRate.setTargetAtTime(r, t, .07); } }; set(L.boost, b * .42 + od * .1, .8 + sp * .35 + od * .15); set(L.jet, j * .34, .9 + od * .2); set(L.hum, .035 + sp * .04 + od * .14, .85 + sp * .4 + od * .5); }
   quiet() { if (this.ok) { this.engine(0, 0, 0, 0); for (const k of Object.keys(this.loops)) if (/\d$|beam/.test(k)) this.stopLoop(k); } }
+  // someone is speaking: the music all but stops and the battle drops back until they are done
+  talk(on) { if (!this.ok) return; const s = G.settings, t = this.c.currentTime, k = on ? .06 : .5; this.mus.gain.cancelScheduledValues(t); this.sfx.gain.cancelScheduledValues(t); this.mus.gain.setTargetAtTime((s.music ?? .6) * .75 * (on ? .08 : 1), t, k); this.sfx.gain.setTargetAtTime((s.sfx ?? .9) * (on ? .38 : 1), t, k); }
   duck() { if (!this.ok) return; const t = this.c.currentTime; for (const f of [this.musF, this.duckF]) { f.frequency.cancelScheduledValues(t); f.frequency.setValueAtTime(f === this.musF ? 700 : 2600, t); f.frequency.setTargetAtTime(20000, t + 2.2, 1.2); } }
   muffle(on) { if (this.ok) this.musF.frequency.setTargetAtTime(on ? 620 : 20000, this.c.currentTime, .12); }
   // ---- adaptive score, D minor, 148 bpm ----

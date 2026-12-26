@@ -1,6 +1,6 @@
 import { G, pick } from './ctx.js';
 export const RAR = [{ n: 'STANDARD', c: '#c9cdd2' }, { n: 'ADVANCED', c: '#4fb4ff' }, { n: 'EXPERIMENTAL', c: '#c08bff' }, { n: 'PROTOTYPE', c: '#ff9a2e' }];
-export const baseStats = () => ({ dmg: 1, rate: 1, crit: .05, critMul: 2, pen: 0, explosive: 0, chain: 0, burn: 0, ricochet: 0, railSplit: 0, napalm: 0, missiles: 6, rockets: 8, blast: 1, mag: 1, reload: 1, hp: 1000, armor: 500, shield: 0, res: 0, repair: 0, drones: 0, droneDmg: 1, revive: 0, overload: 0, boost: 1, regen: 1, airDash: 1, jet: 1, boostCost: 1, dashInv: 0, dashReload: 0, ram: 0, wake: 0, slam: 1, evadeSlow: 0, odDur: 8, odGain: 1, odDmg: 1.6, tdmg: 0, tward: 0, medic: 0, mark: 0, share: 0, odVent: 0, odExtend: 0, chainReact: 0, leech: 0, magnet: 1, salvage: 1, melee: 1, sniper: 0, meleeHeal: 0, sec: 1, autoMis: 0, autoRoc: 0, autoFlame: 0, cluster: 0, painted: 0, reel: 0, cutwave: 0, parry: 0, breach: 0, overcoil: 0, sky: 0, choke: 0, quake: 0, bulwark: 0, pri: '', alt: '', size: 1, needle: 0, scrap: 0, collapse: 0, storms: 0, decoy: 0, rage: 0, jackpot: 0, stasis: 0, mirror: 0, mist: 0, pyro: 0, cryo: 0, sentry: 0, bombs: 0, profit: 0, giant: 0, skyfall: 0, refund: 0, exec: 0, open: 0, close: 0, combo: 0, shock: 0, cond: 0, echo: 0, spill: 0, scav: 0, retal: 0, pd: 0, wind: 0, slip: 0, anchor: 0, zero: 0, micro: 0, orbital: 0, field: 0, layer: 0, siege: 0 });
+export const baseStats = () => ({ dmg: 1, rate: 1, crit: .05, critMul: 2, pen: 0, explosive: 0, chain: 0, burn: 0, ricochet: 0, railSplit: 0, napalm: 0, missiles: 6, rockets: 8, blast: 1, mag: 1, reload: 1, hp: 1000, armor: 500, shield: 0, res: 0, repair: 0, drones: 0, droneDmg: 1, revive: 0, overload: 0, boost: 1, regen: 1, airDash: 1, jet: 1, boostCost: 1, dashInv: 0, dashReload: 0, ram: 0, wake: 0, slam: 1, evadeSlow: 0, odDur: 8, odGain: 1, odDmg: 1.4, breaker: 0, shatter: 0, riposte: 0, rupture: 0, stores: 0, tdmg: 0, tward: 0, medic: 0, mark: 0, share: 0, odVent: 0, odExtend: 0, chainReact: 0, leech: 0, magnet: 1, salvage: 1, melee: 1, sniper: 0, meleeHeal: 0, sec: 1, autoMis: 0, autoRoc: 0, autoFlame: 0, cluster: 0, painted: 0, reel: 0, cutwave: 0, parry: 0, breach: 0, overcoil: 0, sky: 0, choke: 0, quake: 0, bulwark: 0, pri: '', alt: '', size: 1, needle: 0, scrap: 0, collapse: 0, storms: 0, decoy: 0, rage: 0, jackpot: 0, stasis: 0, mirror: 0, mist: 0, pyro: 0, cryo: 0, sentry: 0, bombs: 0, profit: 0, giant: 0, skyfall: 0, refund: 0, exec: 0, open: 0, close: 0, combo: 0, shock: 0, cond: 0, echo: 0, spill: 0, scav: 0, retal: 0, pd: 0, wind: 0, slip: 0, anchor: 0, zero: 0, micro: 0, orbital: 0, field: 0, layer: 0, siege: 0 });
 const grow = (S, k) => { S.size = k; G.player.mech.size(k); G.net?.emit(['sz', k]); };
 // id, name, category, rarity, max stacks, text, effect, synergies, the mechs it fits (all of them if left out),
 // and for upgrades that rule each other out, the slot they share: L and R rebuild a mouse button, size changes the frame
@@ -39,9 +39,9 @@ export const UPG = [
   ['armor', 'Composite Plating', 'DEFENSE', 0, 4, '+250 armor, refilled now.', S => { S.armor += 250; G.player.armor = S.armor; }, ['scav', 'res', 'retal']],
   ['hull', 'Reinforced Frame', 'DEFENSE', 0, 4, '+250 hull and repair 250.', S => { S.hp += 250; G.player.hp = Math.min(S.hp, G.player.hp + 250); }, ['rep', 'res', 'titan']],
   ['res', 'Reactive Armor', 'DEFENSE', 1, 3, 'Take 12% less damage.', S => S.res = 1 - (1 - S.res) * .88, ['armor', 'hull', 'anchor']],
-  ['shield', 'Aegis Projector', 'DEFENSE', 1, 3, '+220 energy shield that recharges out of combat.', S => { S.shield += 220; G.player.shield = S.shield; }, ['pd', 'mirror', 'retal']],
+  ['shield', 'Aegis Projector', 'DEFENSE', 1, 3, '+140 energy shield that recharges out of combat.', S => { S.shield += 140; G.player.shield = S.shield; }, ['pd', 'mirror', 'retal']],
   ['rep', 'Repair Nanites', 'DEFENSE', 1, 3, 'Regenerate 14 hull per second after 3s without damage.', S => S.repair += 14, ['hull', 'wind', 'shield']],
-  ['leech', 'Salvage Reclaimer', 'DEFENSE', 1, 3, 'Kills repair 6 hull. Pickups fly to you from twice as far.', S => { S.leech += 6; S.magnet += 1; }, ['scav', 'profit', 'react']],
+  ['leech', 'Salvage Reclaimer', 'DEFENSE', 1, 3, 'Kills repair 3 hull. Pickups fly to you from twice as far.', S => { S.leech += 3; S.magnet += 1; }, ['scav', 'profit', 'react']],
   ['drone', 'Escort Drones', 'DEFENSE', 2, 3, 'Deploy an orbiting laser drone.', S => S.drones++, ['arc', 'droned']],
   ['droned', 'Drone Uplink', 'DEFENSE', 1, 2, 'Drones deal double damage. Deploys one drone if you have none.', S => { S.droneDmg *= 2; S.drones = Math.max(1, S.drones); }, ['drone']],
   ['boost', 'Afterburner Tuning', 'MOBILITY', 0, 4, '+10% boost and dash speed.', S => S.boost += .10, ['ram']],
@@ -64,9 +64,9 @@ export const UPG = [
   // one of a kind
   ['needle', 'Smart Rounds', 'OFFENSE', 3, 1, 'Your bullets steer themselves into the nearest machine.', S => S.needle = 1, ['rate', 'exp', 'crit'], GUNS],
   ['cryo', 'Cryo Cells', 'OFFENSE', 2, 2, 'Your hits build up cold. A frozen machine cannot move and takes 60% more damage. Bosses take 30% more.', S => S.cryo++, ['rate', 'crit']],
-  ['jack', 'Jackpot', 'OFFENSE', 2, 3, 'Every hit has a 2% chance to deal ten times the damage.', S => S.jackpot++, ['rate', 'crit']],
+  ['jack', 'Jackpot', 'OFFENSE', 2, 3, 'Every hit has a 2% chance to deal eight times the damage.', S => S.jackpot++, ['rate', 'crit']],
   ['rage', 'Last Stand', 'OFFENSE', 1, 2, 'The lower your hull, the harder you hit, up to +90%.', S => S.rage += .9, ['phx', 'ovl']],
-  ['profit', 'War Profiteer', 'OFFENSE', 1, 1, 'Deal 2% more damage for every 5 salvage you are carrying, up to +60%. Spending it costs you.', S => S.profit = 1, ['leech']],
+  ['profit', 'War Profiteer', 'OFFENSE', 1, 1, 'Deal 2% more damage for every 2 salvage you are carrying, up to +60%. Spending it costs you.', S => S.profit = 1, ['leech']],
   ['giant', 'Giant Slayer', 'OFFENSE', 1, 2, 'Deal 30% more damage to bosses, sieges and elites.', S => S.giant++, ['pen', 'dmg']],
   ['pyro', 'Wildfire', 'OFFENSE', 2, 2, 'Burning machines explode when they die, and set fire to everything around them.', S => S.pyro++, ['burn', 'aflm', 'react']],
   ['mist', 'Red Mist', 'OFFENSE', 2, 1, 'For 3 seconds after a kill, you fire 35% faster and use no ammunition.', S => S.mist = 1, ['rate', 'mag']],
@@ -90,7 +90,7 @@ export const UPG = [
   ['shock', 'Thermal Shock', 'OFFENSE', 2, 1, 'Fire on a frozen machine shatters the ice in a huge explosion.', S => S.shock++, ['cryo', 'burn', 'aflm', 'zero']],
   ['cond', 'Superconductor', 'OFFENSE', 2, 1, 'Your lightning jumps to one more machine, and hits chilled ones twice as hard.', S => S.cond++, ['cryo', 'arc', 'field', 'wake']],
   ['siege', 'Siege Mode', 'OFFENSE', 1, 2, 'Fire 35% faster after half a second on the ground without boosting.', S => S.siege++, ['anchor', 'mag', 'res'], ['vanguard', 'bastion', 'longbow']],
-  ['scav', 'Scrap Plating', 'DEFENSE', 1, 3, 'Every kill bolts 8 armor back on.', S => S.scav++, ['armor', 'leech', 'micro']],
+  ['scav', 'Scrap Plating', 'DEFENSE', 1, 3, 'Every kill bolts 6 armor back on.', S => S.scav++, ['armor', 'leech', 'micro']],
   ['retal', 'Retaliation', 'DEFENSE', 1, 3, 'Taking a hit sets off a shockwave around you. 3 second cooldown.', S => S.retal++, ['armor', 'shield', 'close', 'blast']],
   ['pd', 'Point Defense', 'DEFENSE', 2, 3, 'A laser shoots incoming fire out of the air around you.', S => S.pd++, ['stasis', 'mirror', 'shield']],
   ['wind', 'Second Wind', 'DEFENSE', 1, 2, 'Below 35% hull, you repair 26 hull per second, even under fire.', S => S.wind++, ['rage', 'rep', 'res']],
@@ -102,6 +102,12 @@ export const UPG = [
   ['orb', 'Orbital Lance', 'AUTOMATIC', 2, 2, 'Every 9 seconds a beam from orbit hits the thickest crowd.', S => S.orbital++, ['thun', 'coll', 'open', 'blast']],
   ['field', 'Tesla Field', 'AUTOMATIC', 1, 3, 'Machines that come close are struck by lightning twice a second.', S => S.field++, ['cond', 'close', 'ram', 'scrap']],
   ['layer', 'Minelayer', 'AUTOMATIC', 1, 3, 'You drop a jumping mine every 3 seconds.', S => S.layer++, ['bombs', 'blast', 'decoy']],
+  // breaking armor and countering
+  ['brk', 'Sledgehammer', 'OFFENSE', 1, 3, 'You break armor 40% faster.', S => S.breaker++, ['sec', 'shat', 'rupt', 'giant']],
+  ['shat', 'Shatterpoint', 'OFFENSE', 2, 2, 'Broken machines stay broken 1.5 seconds longer and take even more damage.', S => S.shatter++, ['brk', 'exec', 'crit']],
+  ['rupt', 'Rupture', 'OFFENSE', 1, 2, 'Breaking a machine sets off a blast that hits everything around it.', S => S.rupture++, ['brk', 'blast', 'react']],
+  ['ctr', 'Riposte', 'MOBILITY', 1, 2, 'After a perfect dodge your counter lasts 1 second longer and hits 30% harder.', S => S.riposte++, ['slip', 'phase', 'evs', 'brk']],
+  ['cell', 'Field Stores', 'DEFENSE', 0, 3, 'Repair cells restore 50% more.', S => S.stores++, ['hull', 'leech', 'armor']],
   // weapons that fire themselves
   ['scrap', 'Scrap Halo', 'AUTOMATIC', 1, 2, 'Each kill adds a blade of wreckage that circles you. Hold up to 7, plus 3 more with a second stack.', S => S.scrap++, ['ram', 'rate']],
   ['thun', 'Thunderhead', 'AUTOMATIC', 2, 3, 'Lightning strikes a nearby machine every few seconds.', S => S.storms++, ['arc', 'blast']],

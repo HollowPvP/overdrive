@@ -1,9 +1,9 @@
 // Who is fighting whom, and what they say about it. The pilots belong to the Line, the last defenders; the machines are
-// Abaddon's Legion. CAIN used to fly for the Line. Voices use the browser's own speech, pitched down, over a synthetic growl.
+// Abaddon's Legion. CAIN used to fly for the Line. Voices use the browser's own speech, kept clear: a little lower for the Legion, and the music steps back while anyone talks.
 import { G, pick, clamp } from './ctx.js';
 const $ = i => document.getElementById(i);
 export const SIDES = { command: ['LINE COMMAND', 'THE LINE'], cain: ['CAIN', 'THE LEGION'], abaddon: ['ABADDON', 'THE LEGION'] };
-const VOICE = { command: [.9, 1.08, .55], cain: [.1, .86, 1], abaddon: [0, .62, 1] };
+const VOICE = { command: [1, 1.02, 1], cain: [.72, .98, 1], abaddon: [.55, .88, 1] };
 // one line of orders as each stage begins
 const STAGE = {
   1: 'Line Command to pilot. Abaddon\'s Legion broke through at dawn. You are what is left of the Line. Hold.',
@@ -23,19 +23,19 @@ const CAIN = {
 };
 const LORD = ['I am Abaddon. I have ended a thousand lines like yours.', 'You broke my machines. Now break me.'];
 export class Story {
-  constructor() { this.q = []; this.t = 0; this.said = new Set(); if (window.speechSynthesis) { const f = () => this.vs = speechSynthesis.getVoices().filter(v => v.localService && /^en/i.test(v.lang)); f(); speechSynthesis.addEventListener?.('voiceschanged', f); } }
+  constructor() { this.q = []; this.t = 0; this.said = new Set(); if (window.speechSynthesis) { const f = () => this.vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang) && (v.localService || /natural/i.test(v.name))); f(); speechSynthesis.addEventListener?.('voiceschanged', f); } }
   reset() { this.q = []; this.t = 0; this.said.clear(); this.hush(); }
-  hush() { this.cur = null; $('radio').hidden = true; window.speechSynthesis?.cancel(); G.audio.loop('growl', false); }
+  hush() { this.cur = null; $('radio').hidden = true; window.speechSynthesis?.cancel(); G.audio.talk(false); }
   // now: cut off whoever is talking
   say(who, text, now) { if (!text || G.state === 'menu') return; if (now) { this.q = []; if (this.cur) this.hush(); this.t = 0; } if (this.q.length < 3) this.q.push([who, text]); }
   once(k, who, text, now) { if (this.said.has(k)) return; this.said.add(k); this.say(who, text, now); }
   start([who, text]) {
-    const el = $('radio'), [n, side] = SIDES[who], [p, r, v] = VOICE[who]; this.cur = who; this.age = 0; this.text = text; this.t = this.len = 1.5 + text.length * (who === 'command' ? .062 : .078); el.className = who; el.children[0].textContent = n; el.children[1].textContent = side; el.children[2].textContent = ''; el.hidden = false; this.n = 0; G.audio.play('radio', .5, who === 'command' ? 1.3 : .7);
-    const s = G.settings; if (s.voices === false) return; const vol = clamp((s.master ?? .8) * (s.sfx ?? .9), 0, 1); if (who !== 'command') G.audio.loop('growl', true, .16 * v, who === 'cain' ? 1 : .62);
-    if (!window.speechSynthesis || G.bot || !vol) return; const u = new SpeechSynthesisUtterance(text), L = this.vs || [], want = who === 'command' ? /zira|aria|jenny|hazel|susan|samantha|female/i : /david|mark|george|guy|daniel|alex|male/i; u.voice = L.find(x => want.test(x.name)) || L[0] || null; u.lang = 'en-US'; u.pitch = p; u.rate = r; u.volume = vol * (who === 'command' ? .75 : 1); if (L.length) { u.onend = () => { if (this.cur === who && this.text === text) this.t = Math.min(this.t, .7); }; speechSynthesis.speak(u); }
+    const el = $('radio'), [n, side] = SIDES[who], [p, r, v] = VOICE[who]; this.cur = who; this.age = 0; this.text = text; this.t = this.len = 1.5 + text.length * .085; el.className = who; el.children[0].textContent = n; el.children[1].textContent = side; el.children[2].textContent = text; el.hidden = false; G.audio.play('lock', .35, who === 'command' ? 1.2 : .7); G.audio.talk(true);
+    const s = G.settings; if (s.voices === false) return; const vol = (s.master ?? .8) * (s.sfx ?? .9) > 0 ? clamp((s.master ?? .8) * 1.25, .35, 1) : 0;
+    if (!window.speechSynthesis || G.bot || !vol) return; const u = new SpeechSynthesisUtterance(text), L = this.vs || [], want = who === 'command' ? /zira|aria|jenny|hazel|susan|samantha|female/i : /\b(guy|christopher|ryan|george|mark|david|daniel|alex)\b/i; u.voice = L.find(x => /natural/i.test(x.name) && want.test(x.name)) || L.find(x => want.test(x.name)) || L[0] || null; u.lang = 'en-US'; u.pitch = p; u.rate = r; u.volume = vol * v; if (L.length) { u.onend = () => { if (this.cur === who && this.text === text) this.t = Math.min(this.t, .9); }; speechSynthesis.speak(u); }
   }
   update(dt) { // real time: a slowed-down fight does not slow the talking
-    if (this.cur) { this.age += dt; const n = Math.min(this.text.length, this.age / (this.len - 1.4) * this.text.length | 0); if (n !== this.n) { this.n = n; $('radio').children[2].textContent = this.text.slice(0, n); } if ((this.t -= dt) <= .7) G.audio.loop('growl', false); if (this.t <= 0) this.hush(); else return; }
+    if (this.cur) { this.age += dt; if ((this.t -= dt) <= 0) { if (window.speechSynthesis?.speaking && this.age < this.len + 6) return; this.hush(); } else return; }
     if (this.q.length && !G.cine.on) this.start(this.q.shift());
   }
   stage(n) { if (STAGE[n]) setTimeout(() => G.state === 'play' && G.game.wave === n && this.once('s' + n, 'command', STAGE[n]), 2600); }

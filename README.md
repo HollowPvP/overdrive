@@ -14,21 +14,24 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 | Lynx | Skirmisher | Twin shotguns | Rocket burst | PHANTOM ARRAY |
 | Bastion | Juggernaut | Siege vulcans | Ground slam | WORLD ENDER |
 
-- Damage charges the ultimate. Using it also starts Overdrive: eight seconds of extra speed, damage and fire rate.
+- Damage charges the ultimate. Using it also starts Overdrive: eight seconds of extra speed, damage and fire rate. It keeps charging in Overdrive, more slowly, and can be fired again.
 - More than 110 upgrades between waves. Every card lists what it synchronizes with on your mech, and lights up the partners you already own. Conversions rebuild a weapon outright (beams, saws, black holes, thrown blades, a teleport), others only fit one mech or fire by themselves. The unusual ones live in `src/mods.js`. Paint jobs are earned; Leaderboards, Your runs, lists what each one needs.
 - Fourteen battlefields, almost everything in them destructible. Killing the boss every fifth wave moves you to the next one, in a shuffled order with no repeats until you have seen them all: Leviathan Deep (fought gliding on open water), Foundry District, Frozen Shipyard, Buried Kings, Neon Sprawl, Drowned Temple, The Caldera, Crystal Hollow, Orbital Ring, Mirror Flats, Cathedral of Iron, Redline Canyon, The Last Carnival and Blossom Shrine. They are defined in `src/maps1.js`, `src/maps2.js` and `src/themes.js`.
-- Rounds grow without end: more machines each time, and more of them on the field at once. They lead their shots, so flying a steady circle gets you hit.
+- Rounds grow without end: tougher, faster machines each time, and more of them on the field at once. They lead their shots, so flying a steady circle gets you hit.
 - Blackout rounds cut the power and switch you to night vision. Horde rounds send a swarm of one kind of machine. Finishing either earns a free upgrade.
 - Support machines change what you shoot first: Warden (a shield dome over the others), Mender (repairs them), Stalker (a laser sniper) and Brood (a flying hangar full of mites). They live in `src/foes3.js`.
 - After every boss wave, and every five levels in endless mode, two pits open (`src/sunder.js`). Each shows its battlefield, a twist and a reward (`src/routes.js`). Jump into the one you want; in co-op the most jumps win.
 - The story: you fly for the Line, the last defenders, against Abaddon's Legion. Cain, a pilot who went over to the Legion, invades on the round before every boss, learns a new attack each time, and speaks through the browser's own voices (`src/rival.js`, `src/story.js`). Voices can be turned off in Settings.
 - Evolutions: ten pairs of upgrades, two for each mech, combine into a new way to fight (`src/evo.js`). Cards show what they are part of.
 - Danger levels 1 to 10, chosen on the Deploy screen (`src/danger.js`). Beating Abaddon opens the next one, and each adds a rule on top of the last.
-- Endless mode after Abaddon: no more rounds, the threat level climbs every 45 seconds, and bosses arrive at random, up to four at once. Press E to buy upgrades with salvage while you fight. Any boss still alive follows you between maps.
+- Endless mode after Abaddon: no more rounds, the threat level climbs every 45 seconds, and bosses keep arriving, up to three at once. Press E to buy upgrades with salvage while you fight. Any boss still alive follows you between maps.
 - Mech Mastery (`src/mastery.js`): each mech earns its own experience and unlocks starting weapons, a second ultimate, paint and starting salvage over ten levels.
-- A boss every fifth wave, never alone, drawn from six in a shuffled order: Moloch the walking fortress, Vesper the strike carrier, Ixion, Asura, Seraph and Typhon. They live in `src/bosses.js`.
+- A boss every fifth wave, never alone, drawn from six in a shuffled order, the ones you have never met first: Moloch the walking fortress, Vesper the strike carrier, Ixion, Asura, Seraph and Typhon. They live in `src/bosses.js`.
 - Every boss, Abaddon included, arrives in its own short cutscene (`src/cine.js`), except in endless mode. Hold Space to skip; in co-op every player has to.
-- A minimap under the wave counter shows every enemy as a red dot. With three or fewer left it zooms out to fit them and shows the distance to the nearest.
+- Breaking armor (`src/breaks.js`): heavy machines, elites, Cain and bosses carry a yellow gauge. The right button fills it fastest. When it is full the machine is stunned and takes far more damage. Bosses lose hull at a limited rate until they are broken, so no build ends a boss fight in seconds.
+- Dashing through an attack is a perfect dodge: it readies the right button and boosts your damage for a moment, once every five seconds.
+- Hull comes back mainly from green repair cells, dropped by the bigger machines, and from repairs bought with salvage between waves. Salvage itself does not heal.
+- Machines with a job are labelled over their heads (SHIELD, REPAIR, SNIPER, MORTAR, HEAVY, SIEGE, HATCHERY), and arrows at the edge of the screen point at the dangerous ones behind you. With three or fewer left, the distance to the nearest is shown at the top.
 - Abaddon on wave 25: a horned giant with four health bars who gains attacks as he loses them, under a black sun. He lives in `src/abaddon.js`. Endless mode starts once he falls.
 - A score card to paste into a chat.
 - Photo mode, from the pause menu.
