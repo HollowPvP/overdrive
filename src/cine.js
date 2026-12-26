@@ -104,7 +104,7 @@ export class Cine {
     const P = G.me, f = this.f = FILMS[e.type]; if (!f) return; this.stop(); this.on = true; this.e = e; e.cut = true; this.t = 0; this.i = -1; this.votes = [false, false]; this.hold = 0; this.arm = false; this.told = false; this.odT = P.odT; this.min = 1;
     this.B.set(e.p.x, 0, e.p.z); this.yaw = e.yaw; this.F.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)); // the spawn heading is shared, so both players see the same film
     this.S.set(this.F.z, 0, -this.F.x); this.m = 1; const run = f.run || 50, over = s => Math.max(0, Math.abs(e.p.x - this.S.x * run * s) - 172) + Math.max(0, Math.abs(e.p.z - this.S.z * run * s) - 172); if (over(-1) < over(1)) { this.m = -1; this.S.negate(); } this.g = floor(e.p.x, e.p.z); e.yaw = this.yaw;
-    P.zoomed = false; G.input.end(); this.el.classList.remove('named'); $('ci-name').textContent = e.name; $('ci-sub').textContent = NAMES[e.type]; this.el.dataset.boss = e.type; this.hint(); G.gfx.u.fade = 1; G.audio.quiet();
+    G.input.end(); this.el.classList.remove('named'); $('ci-name').textContent = e.name; $('ci-sub').textContent = NAMES[e.type]; this.el.dataset.boss = e.type; this.hint(); G.gfx.u.fade = 1; G.audio.quiet();
   }
   hint() { const k = G.input.pad ? 'A' : 'Space', n = G.net && this.votes[0]; $('ci-skip').innerHTML = n ? `Waiting for ${G.net.peer.name.replace(/[^\w .-]/g, '')} to skip` : `Hold <kbd>${k}</kbd> to skip${G.net && this.votes[1] ? ', your partner is ready' : ''}<i></i>`; }
   vote(who) { if (!this.on || this.votes[who]) return; this.votes[who] = true; if (!who) G.net?.emit(['cs']); this.hint(); }
