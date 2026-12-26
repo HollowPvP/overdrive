@@ -18,7 +18,7 @@ vec4 sim(vec2 p){return texture2D(tSim,p/${SPAN}.+.5)*edge(p);}`;
 
 export class Sea {
   constructor(W, tex) {
-    this.W = W; this.N = G.settings?.quality === 'low' ? 512 : 1024; this.t = 0; this.acc = 0; this.stamps = []; this.rings = []; this.lines = []; this.jets = []; this.snd = 0;
+    this.W = W; this.N = G.settings?.quality === 'low' ? 512 : 1024; this.t = 0; this.drop = 0; this.acc = 0; this.stamps = []; this.rings = []; this.lines = []; this.jets = []; this.snd = 0;
     const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }; this.rt = [0, 1].map(() => new THREE.WebGLRenderTarget(this.N, this.N, o)); this.cur = 0;
     this.ch = new Float32Array(CN * CN); this.cv = new Float32Array(CN * CN);
     // one step of the wave equation. r: height, g: velocity, b: foam, a: churned air under the surface
@@ -35,8 +35,8 @@ export class Sea {
     // surface mesh: rings around the camera, fine near it, out to the horizon
     const NA = 460, NR = 250, P = new Float32Array((NA + 1) * (NR + 1) * 3), I = new Uint32Array(NA * NR * 6); let i = 0; for (let r = 0; r <= NR; r++) { const u = r / NR, R = .4 + 90 * u + 3900 * u ** 9 + 260 * u ** 4; for (let a = 0; a <= NA; a++) { const q = (a + (r & 1) * .5) / NA * Math.PI * 2; P[i++] = Math.cos(q) * R; P[i++] = 0; P[i++] = Math.sin(q) * R; } } i = 0; for (let r = 0; r < NR; r++) for (let a = 0; a < NA; a++) { const p = r * (NA + 1) + a, q = p + NA + 1; I[i++] = p; I[i++] = p + 1; I[i++] = q; I[i++] = p + 1; I[i++] = q + 1; I[i++] = q; }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(P, 3)); wg.setIndex(new THREE.BufferAttribute(I, 1));
-    this.m = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, tSim: { value: null }, uC: { value: new THREE.Vector2() }, uSky: { value: null }, uKey: { value: V(1, 1, 1) }, uKeyD: { value: V(0, 1, 0) }, uLp: { value: Array.from({ length: 4 }, () => V(0, -99, 0)) }, uLc: { value: Array.from({ length: 4 }, () => V(0, 0, 0)) }, uWv: { value: WAVES.map(w => new THREE.Vector4(w.x, w.z, w.k, w.a)) }, uWp: { value: WAVES.map(w => new THREE.Vector2(w.w, w.p)) }, ...fogU() },
-      vertexShader: `uniform vec2 uC;varying vec3 vW;varying vec2 vP;varying float vH;${GL}${FOG_V}void main(){vec2 p=position.xz+uC;float d=length(position.xz);vec4 s=sim(p);float y=swell(p,smoothstep(420.,120.,d)).x*mix(1.,.0,smoothstep(900.,3600.,d))+s.r;vP=p;vH=s.r;vW=vec3(p.x,y,p.y);vFogV=vW-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+    this.m = new THREE.ShaderMaterial({ uniforms: { uDrop: { value: 0 }, uT: { value: 0 }, tSim: { value: null }, uC: { value: new THREE.Vector2() }, uSky: { value: null }, uKey: { value: V(1, 1, 1) }, uKeyD: { value: V(0, 1, 0) }, uLp: { value: Array.from({ length: 4 }, () => V(0, -99, 0)) }, uLc: { value: Array.from({ length: 4 }, () => V(0, 0, 0)) }, uWv: { value: WAVES.map(w => new THREE.Vector4(w.x, w.z, w.k, w.a)) }, uWp: { value: WAVES.map(w => new THREE.Vector2(w.w, w.p)) }, ...fogU() },
+      vertexShader: `uniform vec2 uC;uniform float uDrop;varying vec3 vW;varying vec2 vP;varying float vH;${GL}${FOG_V}void main(){vec2 p=position.xz+uC;float d=length(position.xz);vec4 s=sim(p);float y=swell(p,smoothstep(420.,120.,d)).x*mix(1.,.0,smoothstep(900.,3600.,d))+s.r-uDrop/(1.+dot(p,p)/16900.);vP=p;vH=s.r;vW=vec3(p.x,y,p.y);vFogV=vW-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
       fragmentShader: `uniform samplerCube uSky;uniform vec3 uKey,uKeyD,uLp[4],uLc[4];varying vec3 vW;varying vec2 vP;varying float vH;${NOISE}${GL}${FOG_F}
       void main(){vec3 V=normalize(vFogV);float dist=length(vFogV);vec2 p=vP;float foot=dist*.0011/max(.06,abs(V.y));
         vec3 sw=swell(p,1.);vec2 g=sw.yz;float lost=0.;
@@ -67,7 +67,7 @@ export class Sea {
   reset() { this.stamps = []; this.rings = []; this.lines = []; this.jets = []; this.clearSim(); }
   // ---------- surface height for the game ----------
   swell(x, z) { const t = this.t; let y = 0; for (const w of WAVES) { const th = (w.x * x + w.z * z) * w.k - w.w * t + w.p, e = Math.exp(Math.sin(th) - 1), d = e * Math.cos(th); y += w.a * (e - .466); x -= w.x * d * w.a * DRAG; z -= w.z * d * w.a * DRAG; } return y; }
-  y(x, z) { let y = this.swell(x, z); const u = clamp((x + SPAN / 2) / CS, 0, CN - 1.01), v = clamp((z + SPAN / 2) / CS, 0, CN - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, h = this.ch, k = j * CN + i; return y + (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + CN] * (1 - a) + h[k + CN + 1] * a) * b; }
+  y(x, z) { let y = this.swell(x, z); const u = clamp((x + SPAN / 2) / CS, 0, CN - 1.01), v = clamp((z + SPAN / 2) / CS, 0, CN - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, h = this.ch, k = j * CN + i; return y - this.drop / (1 + (x * x + z * z) / 16900) + (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + CN] * (1 - a) + h[k + CN + 1] * a) * b; }
   tilt(x, z, r, out) { out.x = (this.y(x, z + r) - this.y(x, z - r)) / (2 * r); out.z = (this.y(x + r, z) - this.y(x - r, z)) / (2 * r); return out; }
   float(p) { const c = G.cam.position; if (Math.hypot(p.x - c.x, p.z - c.z) > 260) return; const fl = p.t.float ?? (p.fix ? 0 : 1); if (!fl) return; const y = this.y(p.x, p.z), t = this.tilt(p.x, p.z, p.t.r + 1.5, TL); p.fy = p.fy === undefined ? y : p.fy + (y - p.fy) * .2; _e.set(Math.atan(t.x) * fl, p.ry ??= p.seed * 6.28, -Math.atan(t.z) * fl, 'YXZ'); p.m.compose(_a.set(p.x, (p.y || 0) + p.fy - (p.fix ? 0 : p.t.h * .22), p.z), _q.setFromEuler(_e), _s.setScalar(p.s || 1)); }
   // ---------- writing into it ----------
@@ -111,7 +111,7 @@ export class Sea {
     // simulate
     const r = gx.r, o = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; if (this.stamps.length) { const n = Math.min(MAXS, this.stamps.length), A = this.sa.array, B = this.sb.array; for (let i = 0; i < n; i++) { const s = this.stamps[i]; for (let q = 0; q < 4; q++) { A[i * 4 + q] = s[q]; B[i * 4 + q] = s[4 + q]; } if (s[2] > 2.2 || s[3]) this.coarse(s); } this.sa.needsUpdate = this.sb.needsUpdate = true; this.sg.instanceCount = n; r.setRenderTarget(this.rt[this.cur]); r.render(this.ss, this.qc); this.stamps.length = 0; }
     this.acc = Math.min(.05, this.acc + dt); while (this.acc >= 1 / HZ) { this.acc -= 1 / HZ; this.step.uniforms.t.value = this.rt[this.cur].texture; this.cur ^= 1; r.setRenderTarget(this.rt[this.cur]); r.render(this.qs, this.qc); this.cstep(); } r.setRenderTarget(o); r.autoClear = ac;
-    U.uT.value = this.t; U.tSim.value = this.tex; U.uC.value.set(Math.round(cp.x / 2) * 2, Math.round(cp.z / 2) * 2); U.uSky.value = gx.cube?.texture || null; U.uKeyD.value.copy(th.key); U.uKey.value.set(gx.key.color.r, gx.key.color.g, gx.key.color.b).multiplyScalar(gx.key.intensity); gx.lit?.(U.uLp.value, U.uLc.value);
+    U.uDrop.value = this.drop; U.uT.value = this.t; U.tSim.value = this.tex; U.uC.value.set(Math.round(cp.x / 2) * 2, Math.round(cp.z / 2) * 2); U.uSky.value = gx.cube?.texture || null; U.uKeyD.value.copy(th.key); U.uKey.value.set(gx.key.color.r, gx.key.color.g, gx.key.color.b).multiplyScalar(gx.key.intensity); gx.lit?.(U.uLp.value, U.uLc.value);
   }
 }
 const TL = { x: 0, z: 0 };

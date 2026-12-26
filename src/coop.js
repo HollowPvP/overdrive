@@ -14,7 +14,7 @@ import { LINE } from './mods.js';
 import { breach } from './boss.js';
 import { CORES, reseal } from './bosses.js';
 import { Brain, NAMES, TINT } from './bots.js';
-const $ = i => document.getElementById(i), VER = 10, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
+const $ = i => document.getElementById(i), VER = 11, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
 const ST = ['move', 'wind', 'fire', 'lunge', 'back', 'stomp', 'main', 'in', 'out'], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3();
 // thruster and marker colours by seat
 const HUE = [[2.3, 1.1, .2], [.3, 2.3, .55], [.3, 1.4, 3], [2.6, .4, 1.3]].map(c => new THREE.Color(...c));
@@ -254,6 +254,7 @@ const ON = {
   res: guestOnly(c => { c.clearReady(); if (G.state === 'upgrade') G.ui.resume(); }),
   start: guestOnly((c, m) => { c.clearReady(); c.eseq = -1; for (const a of c.allies) a.seq = -1; c.begin(m[1] || {}); }),
   in(c, m, A) { A.in = true; },
+  sun: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.game.endless) G.sunder.start(m[1], num(m[2])); }),
   hop: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.state === 'upgrade') { c.clearReady(); c.hop(m[1]); } }),
   br(c, m) { const s = G.world.structs.find(s => s.id === m[1]); if (s?.small) G.world.ruins.burst(s, { x: clamp(num(m[2]), -1, 1), z: clamp(num(m[3]), -1, 1) }, true); },
   // host to guest

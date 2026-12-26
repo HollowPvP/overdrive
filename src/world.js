@@ -17,12 +17,12 @@ const TAU = Math.PI * 2;
 let MATS = null;
 export class World {
   constructor(tex, kind = 'foundry') {
-    this.kind = kind; this.root = new THREE.Group(); G.scene.add(this.root); this.vents = []; this.titans = []; this.cols = []; this.props = []; this.emit = []; this.cones = []; this.structs = []; this.t = 0; this.boomT = 2; this.fix = []; this.fid = 1e5; const D = this.def = MAPS[kind]; this.dustC = D.dust; this.tex = tex;
+    this.kind = kind; this.root = new THREE.Group(); G.scene.add(this.root); this.vents = []; this.titans = []; this.cols = []; this.props = []; this.emit = []; this.cones = []; this.structs = []; this.t = 0; this.boomT = 2; this.fix = []; this.lumps = []; this.farm = []; this.pit = null; this.fid = 1e5; const D = this.def = MAPS[kind]; this.dustC = D.dust; this.tex = tex;
     const K = this.K = { m: new Kit(), c: new Kit(), f: new Kit(), g: new Kit() }; this.R = rng(D.seed);
     D.build(this); this.outer();
     this.mats = MATS ||= { m: uber(tex.metal, { scale: .062 }), c: uber(tex.concrete, { scale: .11 }), f: uber(tex.metal, { scale: .02, windows: true }), g: uber(tex.concrete, { scale: .018 }) };
-    for (const k in K) { if (!K[k].P.length) continue; const far = k === 'f' || k === 'g'; for (const g of K[k].chunks(far ? 420 : 72)) { const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = !far; m.receiveShadow = !far; m.matrixAutoUpdate = false; this.root.add(m); } }
-    if (D.sea) this.sea = new Sea(this, tex); else { const F = D.floor || {}, s = F.size || 3200, fl = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), floorMaterial(tex.floor, F.style, F)); fl.receiveShadow = true; this.root.add(fl); }
+    for (const k in K) { if (!K[k].P.length) continue; const far = k === 'f' || k === 'g'; for (const g of K[k].chunks(far ? 420 : 72)) { const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = !far; m.receiveShadow = !far; m.matrixAutoUpdate = false; this.root.add(m); (far ? this.farm : this.lumps).push(m); } }
+    if (D.sea) this.sea = new Sea(this, tex); else { const F = D.floor || {}, s = F.size || 3200, fl = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), floorMaterial(tex.floor, F.style, F)); fl.receiveShadow = true; this.root.add(this.floor = fl); }
     // every map carries exactly one extra light, so that no material has to be compiled again when the level changes
     if (D.molten) this.makeMolten(); else { const [c, i, r, x, y, z] = D.light, l = this.coreL = new THREE.PointLight(c, i, r, 1.6); l.position.set(x, y, z); this.root.add(l); }
     if (this.cones.length) this.makeCones(); if (D.war) this.makeTitans(); this.propTypes(tex); this.K = null; this.ruins = new Ruins(this, tex); if (D.harbour) this.ocean = new Ocean(this, tex); D.after?.(this, tex);
@@ -40,7 +40,7 @@ export class World {
   // ---------- collision ----------
   cbox(x, y0, z, w, h, d) { if (this.tf) [x, z] = this.tf(x, z); const c = { k: 0, x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2, on: true }; this.cols.push(c); return c; }
   ccyl(x, y0, z, r, h) { if (this.tf) [x, z] = this.tf(x, z); const c = { k: 1, x, z, r, x0: x - r, x1: x + r, y0, y1: y0 + h, z0: z - r, z1: z + r, on: true }; this.cols.push(c); return c; }
-  groundAt(x, z, ym = 1e9, pad = 0) { let g = this.sea ? this.sea.y(x, z) : 0; for (const c of this.around(x - pad, x + pad, z - pad, z + pad)) { if (!c.on || c.y1 > ym || c.y1 <= g || x < c.x0 - pad || x > c.x1 + pad || z < c.z0 - pad || z > c.z1 + pad) continue; if (c.k && Math.hypot(x - c.x, z - c.z) > c.r + pad) continue; g = c.y1; } return g; }
+  groundAt(x, z, ym = 1e9, pad = 0) { let g = this.pit ? this.pit.level(x, z) : this.sea ? this.sea.y(x, z) : 0; for (const c of this.around(x - pad, x + pad, z - pad, z + pad)) { if (!c.on || c.y1 > ym || c.y1 <= g || x < c.x0 - pad || x > c.x1 + pad || z < c.z0 - pad || z > c.z1 + pad) continue; if (c.k && Math.hypot(x - c.x, z - c.z) > c.r + pad) continue; g = c.y1; } return g; }
   // keeps very large machines out of tall structures (and out from under the freeway)
   push(p, r, tall = 12) { for (let i = 0; i < 3; i++) for (const c of this.around(p.x - r, p.x + r, p.z - r, p.z + r)) { if (!c.on || c.y1 < tall || c.x1 - c.x0 + c.z1 - c.z0 < 5 || p.x < c.x0 - r || p.x > c.x1 + r || p.z < c.z0 - r || p.z > c.z1 + r) continue; const qx = clamp(p.x, c.x0, c.x1), qz = clamp(p.z, c.z0, c.z1); let nx = p.x - qx, nz = p.z - qz, l = Math.hypot(nx, nz); if (l > 1e-4) { if (l >= r) continue; nx /= l; nz /= l; l = r - l; } else { const a = p.x - c.x0, b = c.x1 - p.x, e = p.z - c.z0, f = c.z1 - p.z, m = Math.min(a, b, e, f); nx = m === a ? -1 : m === b ? 1 : 0; nz = nx ? 0 : m === e ? -1 : 1; l = m + r; } p.x += nx * l; p.z += nz * l; } return p; }
   // swept cylinder; resolves p in place. returns {ground, hitWall, ceil}
@@ -65,7 +65,7 @@ export class World {
   // returns distance or -1; normal in this.hn
   ray(ox, oy, oz, dx, dy, dz, max) {
     let best = max, hit = false; const N = this.hn || (this.hn = { x: 0, y: 1, z: 0 }); this.hc = null;
-    if (dy < 0) { const t = -oy / dy; if (t < best && t >= 0) { best = t; hit = true; N.x = 0; N.y = 1; N.z = 0; } }
+    if (dy < 0 && !G.sunder?.deep) { const t = -oy / dy; if (t < best && t >= 0) { best = t; hit = true; N.x = 0; N.y = 1; N.z = 0; } }
     const ex = ox + dx * max, ey = oy + dy * max, ez = oz + dz * max, ax = Math.min(ox, ex), bx = Math.max(ox, ex), ay = Math.min(oy, ey), by = Math.max(oy, ey), az = Math.min(oz, ez), bz = Math.max(oz, ez);
     for (const c of this.along(ox, oz, dx, dz, max)) {
       if (!c.on || c.x1 < ax || c.x0 > bx || c.y1 < ay || c.y0 > by || c.z1 < az || c.z0 > bz) continue;
