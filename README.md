@@ -20,7 +20,8 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 - Rounds grow without end: more machines each time, and more of them on the field at once. They lead their shots, so flying a steady circle gets you hit.
 - Blackout rounds cut the power and switch you to night vision. Horde rounds send a swarm of one kind of machine. Finishing either earns a free upgrade.
 - Support machines change what you shoot first: Warden (a shield dome over the others), Mender (repairs them), Stalker (a laser sniper) and Brood (a flying hangar full of mites). They live in `src/foes3.js`.
-- Endless mode after Abaddon: no more rounds, the threat level climbs every 45 seconds, and bosses arrive at random, up to four at once. Press E to buy upgrades with salvage while you fight. Every five levels the arena breaks apart and everyone falls into the next map, along with any boss still alive (`src/sunder.js`).
+- After every boss wave, and every five levels in endless mode, the arena breaks apart and everyone falls into the next map (`src/sunder.js`).
+- Endless mode after Abaddon: no more rounds, the threat level climbs every 45 seconds, and bosses arrive at random, up to four at once. Press E to buy upgrades with salvage while you fight. Any boss still alive follows you between maps.
 - Mech Mastery (`src/mastery.js`): each mech earns its own experience and unlocks starting weapons, a second ultimate, paint and starting salvage over ten levels.
 - A boss every fifth wave, never alone, drawn from six in a shuffled order: Moloch the walking fortress, Vesper the strike carrier, Ixion, Asura, Seraph and Typhon. They live in `src/bosses.js`.
 - Every boss, Abaddon included, arrives in its own short cutscene (`src/cine.js`), except in endless mode. Hold Space to skip; in co-op every player has to.

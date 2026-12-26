@@ -14,7 +14,7 @@ import { LINE } from './mods.js';
 import { breach } from './boss.js';
 import { CORES, reseal } from './bosses.js';
 import { Brain, NAMES, TINT } from './bots.js';
-const $ = i => document.getElementById(i), VER = 11, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
+const $ = i => document.getElementById(i), VER = 12, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
 const ST = ['move', 'wind', 'fire', 'lunge', 'back', 'stomp', 'main', 'in', 'out'], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3();
 // thruster and marker colours by seat
 const HUE = [[2.3, 1.1, .2], [.3, 2.3, .55], [.3, 1.4, 3], [2.6, .4, 1.3]].map(c => new THREE.Color(...c));
@@ -112,11 +112,11 @@ export class Coop {
   // everybody must say yes before a run starts, or before leaving the upgrade screen; the host counts
   pledge(k) { if (this.ready === k || k === 'go' && !this.mates.length) return; this.ready = k; this.emit(['rdy', k]); if (k === 'go') G.input.lock(); this.label(); if (G.ui.cur === 'coop') this.room(true); this.check(); }
   check() {
-    const k = this.ready; if (!this.host || k === null || !this.people.every(s => s.ready === k)) return; if (k === 'go') { this.clearReady(); this.launch(); } else if (G.state === 'upgrade' && G.ui.cur === 'cowait') { this.clearReady(); if (G.game.wave % 5) { this.emit(['res']); this.flush(); G.ui.resume(); } else { const id = G.ui.nextMap(); this.emit(['hop', id]); this.flush(); this.hop(id); } }
+    const k = this.ready; if (!this.host || k === null || !this.people.every(s => s.ready === k)) return; if (k === 'go') { this.clearReady(); this.launch(); } else if (G.state === 'upgrade' && G.ui.cur === 'cowait') { this.clearReady(); if (G.game.wave % 5) { this.emit(['res']); this.flush(); G.ui.resume(); } else { const id = G.ui.nextMap(), s = Math.random() * 233280 | 0; this.emit(['hop', id, s]); this.flush(); this.hop(id, s); } }
   }
   clearReady() { this.ready = null; for (const s of this.mates) s.ready = null; }
   // every machine travels to the next battlefield; the fight starts once all have arrived
-  async hop(id) { this.loading = true; for (const s of this.people) s.in = false; await G.ui.warp(id); this.loading = false; if (G.state !== 'upgrade') return; G.ui.resume(); if (!this.linked) return; if (this.host) this.emitProps(); this.emit(['in']); }
+  hop(id, s) { G.ui.resume(); G.sunder.start(id, s); }
   launch() { this.uninvite(); G.ui.travel(); const s = G.settings, o = { arena: s.arena, diff: diff(), wave: G.startWave || 1 }; this.roster(); this.emit(['start', o]); this.flush(); this.begin(o); }
   spot(id) { return [-8, 8, -24, 24][id] ?? 0; }
   async begin(o) {
@@ -255,7 +255,7 @@ const ON = {
   start: guestOnly((c, m) => { c.clearReady(); c.eseq = -1; for (const a of c.allies) a.seq = -1; c.begin(m[1] || {}); }),
   in(c, m, A) { A.in = true; },
   sun: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.game.endless) G.sunder.start(m[1], num(m[2])); }),
-  hop: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.state === 'upgrade') { c.clearReady(); c.hop(m[1]); } }),
+  hop: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.state === 'upgrade') { c.clearReady(); c.hop(m[1], num(m[2])); } }),
   br(c, m) { const s = G.world.structs.find(s => s.id === m[1]); if (s?.small) G.world.ruins.burst(s, { x: clamp(num(m[2]), -1, 1), z: clamp(num(m[3]), -1, 1) }, true); },
   // host to guest
   f: guestOnly((c, m) => { const [, id, ...a] = m; if (!own(FXT, id)) return; const [o, k] = FXT[id](); if (id === 'sk') a[0] = V(a[0]).clone(); if ((id === 'at' || id === 'pl' || id === 'lo') && typeof a[0] !== 'string') return; o[k](...a); }),

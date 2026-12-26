@@ -1,4 +1,4 @@
-// The end of an endless-mode arena: the ground shakes, splits into slabs that drop from the rim inwards with everything
+// The end of an arena, after a boss wave or every five endless levels: the ground shakes, splits into slabs that drop from the rim inwards with everything
 // standing on them, and everyone falls through into the next map. Timing comes from a shared seed, so co-op games match.
 import * as THREE from 'three';
 import { G, clamp, rand } from './ctx.js';
