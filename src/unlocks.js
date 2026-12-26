@@ -1,5 +1,6 @@
 // Earned hardware. Everything is derived from the saved service record, so old records count too.
 import { G } from './ctx.js';
+import { FRAMES } from './mech.js';
 export const UNLOCKS = {
   // weapons
   flame: { kind: 'Weapon', name: 'Incinerator', need: 'Destroy 100 machines', p: r => [r.tk || 0, 100] },
@@ -16,4 +17,6 @@ export const UNLOCKS = {
   gold: { kind: 'Paint', name: 'Sovereign', need: 'Score 250,000 in one run', p: r => [r.score || 0, 250000] },
 };
 export const has = id => { const u = UNLOCKS[id]; if (!u) return true; const [a, b] = u.p(G.game?.rec || {}); return a >= b; };
+// a mech can always use the weapons it was built around
+export const can = w => { const f = FRAMES[G.player?.mech.frame]; return has(w) || !!f && (f.arms.includes(w) || f.pods.includes(w)); };
 export const owned = () => Object.keys(UNLOCKS).filter(has);

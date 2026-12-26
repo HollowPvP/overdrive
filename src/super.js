@@ -8,10 +8,11 @@ import { T } from './particles.js';
 import { Kit } from './kit.js';
 import { Part } from './rig.js';
 import { uber } from './materials.js';
+import { FRAMES } from './mech.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _c = V(), _d = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V(), UP = V(0, 1, 0), Z = V(0, 0, 1), PI = Math.PI;
-export const SUPERS = {
-  cleave: { key: 'KeyV', cap: 'V', name: 'VOID CLEAVER', short: 'CLEAVER', cd: 26 }, cleft: { key: 'KeyB', cap: 'B', share: 'cleave', name: 'VOID CLEAVER' }, star: { key: 'KeyZ', cap: 'Z', name: 'STARBREAKER', short: 'STARBREAKER', cd: 65 },
-  god: { key: 'KeyG', cap: 'G', name: 'GODFALL', short: 'GODFALL', cd: 70 }, phantom: { key: 'KeyT', cap: 'T', name: 'PHANTOM ARRAY', short: 'PHANTOMS', cd: 60 }, world: { key: 'KeyH', cap: 'H', name: 'WORLD ENDER', short: 'WORLD ENDER', cd: 95 },
+export const SUPERS = { // each belongs to one mech (FRAMES[...].sp)
+  cleave: { name: 'VOID CLEAVER', short: 'VOID CLEAVER', cd: 14, how: 'Swing it at a tower' }, cleft: { share: 'cleave', name: 'VOID CLEAVER' }, star: { name: 'STARBREAKER', short: 'STARBREAKER', cd: 26, how: 'Steer the beam while it burns' },
+  god: { name: 'GODFALL', short: 'GODFALL', cd: 24, how: 'It lands where you aim' }, phantom: { name: 'PHANTOM ARRAY', short: 'PHANTOM ARRAY', cd: 22, how: 'The blades hunt on their own' }, world: { name: 'WORLD ENDER', short: 'WORLD ENDER', cd: 28, how: 'Use it when you are surrounded' },
 };
 export const SLOTS = ['cleave', 'star', 'god', 'phantom', 'world'];
 const kf = (t, k) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) { const u = (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]); return lerp(k[i - 1][1], k[i][1], u * u * (3 - 2 * u)); } return k[k.length - 1][1]; };
@@ -53,7 +54,8 @@ export class Supers {
   stopAll() { for (const r of this.runs) r.end?.(true); this.runs = []; this.slashes = []; this.later = []; this.blades = []; this.hist = []; for (const m of [...this.sp, ...this.bl, this.beam, this.orb, this.lance, this.ribbon]) m.visible = false; this.ph.count = 0; this.cam.dist = this.cam.up = this.cam.side = this.cam.fov = 0; this.dark = 0; if (G.gfx) G.gfx.u.dark = 0; G.audio?.stopLoop('starbeam'); for (const a of [G.me, G.co?.ally]) if (a?.mech) a.mech.pose = null; }
   get busy() { return this.runs.some(r => r.A === G.me && r.lock > r.t); }
   // ---- input ----
-  keys(kp) { const P = G.me; if (P.dead) return; for (const id in SUPERS) { const S = SUPERS[id]; if (!kp(S.key)) continue; this.use(id); } }
+  get mine() { return FRAMES[G.me.mech.frame].sp; }
+  keys(kp) { const id = this.mine; if (G.me.dead) return; if (kp('KeyV')) this.use(id); else if (id === 'cleave' && kp('KeyB')) this.use('cleft'); }
   use(id, free) { const S = SUPERS[id], c = S.share || id, P = G.me; if (!free) { if (this.busy) return false; if (this.cd[c] > 0) { G.audio.play('ui', .4, .6); return false; } this.cd[c] = SUPERS[c].cd; } const seed = Math.random(); if (P.grap) P.endGrapple(false); G.net?.emit(['su', id, Math.round(seed * 1e4) / 1e4]); this.start(id, P, seed); G.hud.toast(S.name, id === 'cleft' ? 'DESCENDING EDGE' : '', 'sup'); G.game.stats.supers = (G.game.stats.supers || 0) + 1; return true; }
   start(id, A, seed = Math.random()) { const r = { id, A, t: 0, me: A === G.me, od: A.odT > 0, ev: [], seed, pose: { w: 0, tw: 0, pit: 0, cr: 0, y: [null, null], p: [0, 0], arm: [0, 0] } }; this['s_' + id](r); r.ev.sort((a, b) => a[0] - b[0]); this.runs = this.runs.filter(o => !(o.A === A && o.lock)); this.runs.push(r); return r; }
   // ---- shared cinematic verbs ----

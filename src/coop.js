@@ -10,7 +10,7 @@ import { THEMES } from './shaders.js';
 import { T } from './particles.js';
 import { FOES } from './foes.js';
 import { breach } from './boss.js';
-const $ = i => document.getElementById(i), VER = 2, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
+const $ = i => document.getElementById(i), VER = 3, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
 const ST = ['move', 'wind', 'fire', 'lunge', 'back', 'stomp', 'main', 'in', 'out'], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3();
 const GREEN = new THREE.Color(.3, 2.3, .55), VIOLET = new THREE.Color(3.4, .75, 4.2), OC = [9, 1.3, .35];
 const GUN = { vulcan: ['bullet', 13, .17, .9, [9, 4.6, 1.2], 'vulcan', .5, .85], plasma: ['plasma', 9, .16, 3, [.5, 2.6, 1.5], 'plasma', .8, 1.7], missile: ['missile', 9, .16, 4.5, [6, 2.6, .7], 'missile', .55, 1.1], rocket: ['rocket', 9, .16, 3, [7, 2.2, .5], 'rocket', .6, 1.6] };

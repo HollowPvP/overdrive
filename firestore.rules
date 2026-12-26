@@ -19,7 +19,7 @@ service cloud.firestore {
           && r.score is int && r.score > 0 && r.score <= r.wave * 400000
           && r.secs is int && r.secs >= (r.wave - 1) * 4 && r.secs <= 86400
           && r.diff in [0, 1, 2]
-          && r.frame in ['vanguard', 'lynx', 'bastion']
+          && r.frame in ['vanguard', 'lynx', 'bastion', 'ronin', 'longbow']
           && r.arena in ['foundry', 'shipyard']
           && r.at == request.time;
       }

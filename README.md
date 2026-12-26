@@ -4,7 +4,17 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 
 **Players** need desktop Chrome, Edge or Opera GX, and a keyboard and mouse or a controller. They open the link and click Deploy.
 
-- Three frames (Vanguard, Lynx, Bastion), six arm weapons, three shoulder weapons, nine paint jobs. Some are earned; Records lists what each one needs.
+- Five mechs, each with its own body, starting weapons, strengths, weaknesses and special move:
+
+| Mech | Class | Special | Good at | Bad at |
+| --- | --- | --- | --- | --- |
+| Vanguard | Commander | GODFALL | Escort drone, recharging shield | No range bonus, reactor charges slower |
+| Ronin | Blademaster | VOID CLEAVER | Blades +50% and they repair the hull | Everything else deals 45% less |
+| Longbow | Artillery | STARBREAKER | Up to +50% damage far away, bigger blasts | Up to -35% up close, slow, thin armor |
+| Lynx | Skirmisher | PHANTOM ARRAY | Speed, two air dashes, critical hits | Least hull and armor |
+| Bastion | Juggernaut | WORLD ENDER | Most hull and armor, heavy slams | Slowest, poor in the air |
+
+- Six arm weapons, three shoulder weapons, nine paint jobs. Any mech can carry any of them, and each remembers its own setup. Some are earned; Records lists what each one needs.
 - Two zones: the Foundry District and the Frozen Shipyard, where vents under the ice throw anything standing on them.
 - Bosses every fifth wave: Moloch on 5, 15, 25 and Vesper on 10, 20, 30.
 - A daily challenge with the same waves, loadout and upgrade offers for everyone that UTC day, and a score card to paste into a chat.
@@ -26,12 +36,9 @@ Progress is stored in the player's own browser. There is no game server.
 | 1 to 6, or wheel | D-pad right | Swap right arm weapon |
 | X | D-pad left | Swap left arm weapon |
 | R | D-pad down | Reload |
-| F | R3 or D-pad up | Overdrive, when the reactor is full |
-| V / B | RB + A / RB + X | VOID CLEAVER, level or straight down |
-| Z | RB + Y | STARBREAKER, a beam you steer |
-| G | RB + B | GODFALL, an orbital strike where you aim |
-| T | RB + D-pad up | PHANTOM ARRAY, blades that hunt on their own |
-| H | RB + D-pad down | WORLD ENDER, a slam that sends a wave out |
+| F | R3 | Overdrive, when the reactor is full |
+| V | RB | Your mech's special move |
+| B | D-pad up | Ronin only: bring the VOID CLEAVER straight down |
 | Esc or P | Start | Pause |
 
 ## Put it online

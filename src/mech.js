@@ -28,13 +28,16 @@ export class Pistons { // chrome rod sliding in a steel sleeve, stretched betwee
 }
 
 // Frames share one skeleton and one set of weapon mounts; the armour, proportions and silhouette differ.
+// sp: the superweapon only this machine carries. arms and pods: what it leaves the factory with (always usable on it). bars: armor, speed, flight, melee, range.
 export const FRAMES = {
-  vanguard: { name: 'VANGUARD', cls: 'All-round frame', desc: 'Balanced plating and thrust. The reference platform.', sc: 1, st: {}, bars: [3, 3, 3] },
-  lynx: { name: 'LYNX', cls: 'Light frame', desc: 'Two air dashes and a hotter core, wrapped in very little armor. Do not stand still.', sc: .9, st: { hp: 700, armor: 320, boost: 1.17, airDash: 2, regen: 1.3, boostCost: .85, jet: 1.12, odGain: 1.15 }, bars: [1, 5, 4] },
-  bastion: { name: 'BASTION', cls: 'Heavy frame', desc: 'Siege plating, deeper magazines and bigger salvos. Turns fights by refusing to leave them.', sc: 1.13, st: { hp: 1550, armor: 950, boost: .84, regen: .9, res: .08, mag: 1.25, missiles: 9, rockets: 12, slam: 1.4, dmg: 1.06 }, bars: [5, 1, 2] },
+  vanguard: { name: 'VANGUARD', cls: 'Commander', sp: 'god', desc: 'The all-rounder. Never fights alone, and has something in orbit that listens to it.', pro: ['Escort drone fires on its own', 'Energy shield that recharges'], con: ['No damage bonus at any range', 'Reactor charges 10% slower'], sc: 1, arms: ['shot', 'vulcan'], pods: ['missile', 'rocket'], st: { drones: 1, shield: 160, odGain: .9 }, bars: [3, 3, 3, 3, 3] },
+  ronin: { name: 'RONIN', cls: 'Blademaster', sp: 'cleave', desc: 'Two blades and no patience. Closes the gap, cuts, and is gone before the wreck lands.', pro: ['Blades deal 50% more damage', 'Every blade hit repairs hull'], con: ['Guns, missiles and rockets deal 45% less', 'Has to be close to win'], sc: 1, arms: ['blade', 'blade'], pods: ['grapple', 'missile'], st: { hp: 950, armor: 500, boost: 1.1, melee: 1.5, ranged: .55, meleeHeal: 7, boostCost: .9 }, bars: [3, 4, 3, 5, 1], c: { bone: [[.036, .034, .04], .34, .4], bone2: [[.40, .02, .018], .36, .2], orange: [[.82, .52, .14], .22, 1] } },
+  longbow: { name: 'LONGBOW', cls: 'Artillery', sp: 'star', desc: 'A gun platform that learned to walk. Finds the far side of the arena and empties the near one.', pro: ['Up to 50% more damage at long range', 'Bigger blasts and salvos, railgun zooms'], con: ['Up to 35% less damage up close', 'Slow, with thin armor'], sc: 1.05, arms: ['plasma', 'rail'], pods: ['missile', 'missile'], st: { hp: 850, armor: 400, boost: .9, jet: .95, sniper: 1, scope: 1, melee: .7, blast: 1.2, missiles: 9, rockets: 11 }, bars: [2, 2, 2, 1, 5], c: { bone: [[.23, .235, .13], .5, .12], bone2: [[.50, .43, .30], .5, .1], orange: [[.03, .42, .40], .36, .25] } },
+  lynx: { name: 'LYNX', cls: 'Skirmisher', sp: 'phantom', desc: 'Quick, hot-tempered and mostly airborne. The safest place to be is somewhere else.', pro: ['Fastest mech, with two air dashes', 'Hits critically twice as often'], con: ['Least hull and armor of the five', 'Mistakes end runs'], sc: .9, arms: ['shot', 'vulcan'], pods: ['rocket', 'missile'], st: { hp: 700, armor: 320, boost: 1.17, airDash: 2, regen: 1.3, boostCost: .85, jet: 1.12, odGain: 1.15, crit: .12 }, bars: [1, 5, 5, 2, 3], c: { bone: [[.62, .70, .78], .34, .1], bone2: [[.05, .11, .24], .4, .2], orange: [[.02, .46, .80], .34, .2] } },
+  bastion: { name: 'BASTION', cls: 'Juggernaut', sp: 'world', desc: 'Siege plating and a flamethrower. Turns fights by refusing to leave them.', pro: ['Most hull and armor by far', 'Bigger magazines, and slams hit 60% harder'], con: ['Slowest mech, heavy in the air', 'Boost energy returns slowly'], sc: 1.13, arms: ['vulcan', 'flame'], pods: ['rocket', 'rocket'], st: { hp: 1550, armor: 950, boost: .84, regen: .85, jet: .92, res: .08, mag: 1.25, rockets: 11, slam: 1.6 }, bars: [5, 1, 1, 3, 2], c: { bone: [[.20, .215, .235], .46, .45], bone2: [[.10, .105, .115], .44, .5], orange: [[.88, .50, .02], .42, .1] } },
 };
 function defs(F = 'vanguard') {
-  const D = {}, LY = F === 'lynx', BA = F === 'bastion';
+  const D = {}, LY = F === 'lynx', BA = F === 'bastion', RO = F === 'ronin', LB = F === 'longbow';
   D.hips = { at: [0, 4.6, 0], geo: kit(k => {
     k.set('frame').at(0, .1, 0).box(1.7, .9, 1.5, .12); k.set('steel').at(0, 0, 0, 0, 0, PI / 2).cyl(.52, 2.5, 18, .08); k.set('black').at(0, .62, 0).cyl(.82, .4, 20, .08); k.set('steel').at(0, .84, 0).cyl(.66, .2, 20, .04);
     k.set('bone').at(0, -.2, .92, -.12).plate([[-.62, .55], [-.42, -.85], [0, -1.15], [.42, -.85], [.62, .55]], .3, .07); k.set('orange').at(0, .02, 1.08, -.12).plate([[-.26, .3], [-.18, -.4], [.18, -.4], [.26, .3]], .12, .04); k.set('black').at(0, -.55, 1.08, -.12).box(.3, .1, .14, .03);
@@ -130,7 +133,7 @@ function defs(F = 'vanguard') {
     D['foot' + q] = { p: 'shin' + q, at: [0, -L2, 0], geo: kit(k => {
       k.set('frame').at(0, -.2, .05).box(.56, .42, .9, .08); k.set('bone').at(0, -.14, .52, .32).box(.86, .3, 1.05, .1, { tx: .74 }); k.mirrorX(e => { k.set('black').at(e * .27, -.48, .95, 0, e * .08, 0).box(.44, .27, 1.05, .07, { tz: .72, sz: -.12 }); k.set('steel').at(e * .27, -.36, 1.12, .2, e * .08, 0).box(.36, .14, .5, .04); }); k.set('black').at(0, -.48, -.55).box(.66, .27, .72, .07); k.set('bone2').at(0, -.24, -.55, -.25).box(.56, .24, .6, .06); k.set('metalD').at(0, -.5, .2).box(.8, .2, .8, .05); k.set('steel').at(s * .42, -.05, 0, 0, 0, PI / 2).cyl(.2, .1, 12, .03);
     }) };
-    const LS = LY ? .82 : BA ? 1.22 : 1; for (const [n, a, b] of [['thigh', 1.16, 1.2], ['shin', 1.2, 1.2], ['foot', 1.24, 1.18], ['fore', 1.12, 1], ['arm', 1.12, 1.12]]) D[n + q].geo.scale(a * (n === 'fore' ? 1 : LS), 1, b * (n === 'fore' ? 1 : LS));
+    const LS = LY ? .82 : BA ? 1.22 : RO ? .92 : 1; for (const [n, a, b] of [['thigh', 1.16, 1.2], ['shin', 1.2, 1.2], ['foot', 1.24, 1.18], ['fore', 1.12, 1], ['arm', 1.12, 1.12]]) D[n + q].geo.scale(a * (n === 'fore' ? 1 : LS), 1, b * (n === 'fore' ? 1 : LS));
   }
   // frame-specific armour is modelled on top of (or instead of) the reference parts
   const add = (n, fn) => { const g = D[n].geo, h = kit(fn), out = g.clone(); for (const a of ['position', 'normal', 'uv', 'aCol', 'aMat']) { const A = g.attributes[a], B = h.attributes[a], arr = new A.array.constructor(A.array.length + B.array.length); arr.set(A.array); arr.set(B.array, A.array.length); const C = a === 'aMat' ? new THREE.Float16BufferAttribute(0, 4) : new THREE.BufferAttribute(arr, A.itemSize, A.normalized); if (a === 'aMat') { C.array = arr; C.count = arr.length / 4; } out.setAttribute(a, C); } D[n].geo = out; };
@@ -157,11 +160,53 @@ function defs(F = 'vanguard') {
     }
     add('torso', k => { k.set('bone').at(0, 2.55, .95, -.35).box(2, .3, .9, .09); k.mirrorX(s => { k.set('bone').at(s * .95, 1.35, 1.35, .05, s * .3, 0).plate([[-.75, -.85], [.6, -.85], [.85, .3], [.6, .8], [-.75, .8]], .34, .09); k.set('orange').at(s * 1, 1.75, 1.56, .05, s * .3, 0).box(.9, .14, .08, .02); k.set('metalD').at(s * 1.35, 2.9, -1.6, -.12).cyl(.2, 1.7, 14, .04); k.set('black').at(s * 1.35, 3.85, -1.72, -.12).nozzle(.2, .27, .3, .05, 12); }); });
   }
+  if (F === 'vanguard') add('torso', k => { // command set: masts and a dish
+    k.set('metalD').at(-.95, 3.7, -1.55, -.1).cyl(.05, 2.6, 8, .01); k.set('orange').at(-.95, 4.6, -1.64, -.1).cyl(.09, .3, 8, .02); k.set('metalD').at(-.6, 3.4, -1.55, -.1).cyl(.035, 1.8, 6, .01); k.set('bone').at(.8, 3.2, -1.6, -1.1, 0, .2).cyl(.62, .1, 22, .04, .3); k.set('steel').at(.8, 2.9, -1.6).cyl(.1, .6, 10, .02); k.energy(6).at(.84, 3.34, -1.72, -1.1, 0, .2).cyl(.1, .16, 10, .02);
+  });
+  if (RO) { // lacquered plate, crested helm, long tassets, a sheathed greatsword across the back
+    D.torso.geo.scale(.92, 1, .94); D.hips.geo.scale(.9, 1, .95);
+    D.head.geo = kit(k => {
+      k.set('frame').at(0, .02, 0).box(.58, .42, .66, .08); k.set('bone').at(0, .46, -.04).cyl(.58, .5, 18, .12, .3); k.set('bone').at(0, .3, .1).box(.98, .14, 1.15, .05); k.set('bone2').at(0, .02, .48, .12).plate([[-.36, .16], [.36, .16], [.28, -.2], [.1, -.42], [-.1, -.42], [-.28, -.2]], .26, .06); k.energy(13).at(0, .2, .62).box(.6, .07, .06, .012);
+      k.set('orange').at(0, .55, .56, -.1).cyl(.14, .1, 14, .03); k.mirrorX(s => { k.set('orange').at(s * .1, .62, .5, -.12, 0, 0).plate(s > 0 ? [[0, 0], [.3, .12], [.62, .55], [.78, 1.35], [.5, .78], [.2, .36], [0, .24]] : [[0, 0], [0, .24], [-.2, .36], [-.5, .78], [-.78, 1.35], [-.62, .55], [-.3, .12]], .08, .025);
+        for (let i = 0; i < 3; i++) k.set(i % 2 ? 'bone2' : 'bone').at(s * (.6 + i * .13), .2 - i * .2, -.18, 0, s * .25, s * .55).box(.09, .3, .9 - i * .06, .025); }); for (let i = 0; i < 3; i++) k.set(i % 2 ? 'bone2' : 'bone').at(0, .2 - i * .2, -.66 - i * .12, .5).box(1.05 + i * .16, .3, .09, .025);
+    });
+    for (const [q, s] of [[0, 1], [1, -1]]) {
+      D['pauld' + q].geo = kit(k => { k.set('frame').at(s * .5, .1, 0).box(.95, .45, 1.3, .08); k.set('steel').at(s * .5, -.1, 0, PI / 2).cyl(.38, 1.5, 16, .05); k.set('bone').at(s * .5, .48, 0, 0, 0, s * -.2).box(1.5, .3, 1.9, .1, { tx: .8, tz: .84 }); k.set('orange').at(s * .45, .66, 0, 0, 0, s * -.2).box(.2, .08, 1.5, .02);
+        for (let i = 0; i < 4; i++) { const x = s * (1.22 + i * .13), y = .12 - i * .5; k.set(i % 2 ? 'bone2' : 'bone').at(x, y, 0, 0, 0, s * .26).box(.16, .58, 2.15 - i * .06, .05); k.set('orange').at(x + s * .09, y - .2, 0, 0, 0, s * .26).box(.04, .07, 1.85, .01); } k.energy(4).at(s * 1.18, .42, 0, 0, 0, s * .26).box(.05, .06, 1.6, .01); });
+      D['skirt' + q].geo = kit(k => { k.set('frame').at(s * .1, 0, 0).box(.4, .3, .8, .06); for (let i = 0; i < 3; i++) { k.set(i % 2 ? 'bone2' : 'bone').at(s * (.28 + i * .12), -.4 - i * .52, .06, 0, 0, s * .16).box(.14, .62, 1.35 + i * .1, .05); k.set('orange').at(s * (.37 + i * .12), -.6 - i * .52, .06, 0, 0, s * .16).box(.04, .06, 1.1, .01); } });
+      add('fore' + q, k => { k.set('bone').at(s * .5, .06, .2, 0, s * -.1, 0).plate(s > 0 ? [[-.1, -.5], [.12, -.3], [.16, .55], [0, .75], [-.1, .4]] : [[.1, -.5], [.1, .4], [0, .75], [-.16, .55], [-.12, -.3]], 1.5, .05); k.set('orange').at(0, .55, .7).box(.12, .06, 1.2, .015); });
+      add('shin' + q, k => { k.set('bone2').at(0, .35, .58, -.35).plate([[-.3, -.4], [.3, -.4], [.16, .5], [0, 1.0], [-.16, .5]], .2, .05); k.set('orange').at(0, -.55, .62, .05).box(.7, .08, .08, .02); k.at(0, -1.35, .62, .05).box(.62, .08, .08, .02); });
+    }
+    add('hips', k => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { k.set(i % 2 ? 'bone2' : 'bone').at(s * .5, -.35 - i * .55, -1.2 - i * .16, .28).box(.85 - i * .06, .64, .13, .05); k.set('orange').at(s * .5, -.56 - i * .55, -1.32 - i * .16, .28).box(.66, .06, .05, .01); } });
+    add('torso', k => {
+      for (let i = 0; i < 3; i++) { k.set(i % 2 ? 'bone' : 'bone2').at(0, .95 - i * .24, 1.0 - i * .1, -.2).box(1.9 - i * .18, .22, .16, .04); } k.set('orange').at(0, 2.16, 1.3, .3).box(1.5, .09, .1, .02);
+      k.push(.1, 1.75, -2.35, .08, 0, -.72); k.set('bone').at(0, -.7, 0).box(.62, 5, .3, .1, { bx: .7 }); k.set('orange').at(0, 1.5, 0).box(.7, .24, .38, .05); k.at(0, -2.9, 0).box(.54, .3, .36, .05); for (const y of [.5, -.6, -1.7]) k.set('bone2').at(0, y, 0).box(.68, .16, .36, .04); k.set('steel').at(0, 2.0, 0).box(1.35, .18, .5, .05); k.set('black').at(0, 2.95, 0).cyl(.15, 1.7, 12, .03); for (let i = 0; i < 4; i++) k.set('bone2').at(0, 2.4 + i * .36, 0).cyl(.18, .1, 12, .02); k.set('orange').at(0, 3.86, 0).cyl(.22, .24, 12, .05); k.energy(6).at(.32, -.7, 0).box(.04, 4.2, .1, .01); k.pop();
+    });
+  }
+  if (LB) { // hooded optics, twin siege barrels on the spine, ammunition drums, ground spades
+    D.torso.geo.scale(.96, 1, 1.02);
+    D.head.geo = kit(k => {
+      k.set('frame').at(0, 0, 0).box(.8, .5, .8, .08); k.set('bone').at(0, .36, .1).box(1.25, .62, 1.7, .12, { tx: .72, tz: .88 }); k.set('black').at(0, .32, .95).box(1.05, .46, .2, .05); k.set('steel').at(-.12, .32, 1.1, PI / 2).cyl(.27, .4, 20, .04); k.energy(12).at(-.12, .32, 1.31, PI / 2).cyl(.19, .04, 18, .01); k.energy(9).at(.32, .42, 1.06, PI / 2).cyl(.08, .06, 10, .01); k.at(.32, .22, 1.06, PI / 2).cyl(.06, .06, 10, .01);
+      k.set('bone').at(0, .72, .25, .06).box(1.1, .12, 1.95, .04); k.set('orange').at(0, .8, .2, .06).box(.22, .06, 1.3, .015); k.set('steel').at(.78, .5, .1, PI / 2).cyl(.17, 1.5, 14, .04); k.energy(8).at(.78, .5, .87, PI / 2).cyl(.11, .04, 12, .01); k.set('metalD').at(-.68, 1.0, -.4).cube(.05, 1.3, .05);
+    });
+    for (const [q, s] of [[0, 1], [1, -1]]) {
+      D['pauld' + q].geo = kit(k => { k.set('frame').at(s * .5, .1, 0).box(1, .5, 1.4, .1); k.set('steel').at(s * .55, -.1, 0, PI / 2).cyl(.4, 1.6, 16, .05);
+        if (!q) { k.set('olive').at(s * .95, .2, -.05, PI / 2).cyl(.82, 1.7, 22, .1); k.set('bone').at(s * .95, .2, .86, PI / 2).cyl(.62, .12, 20, .04); k.set('bone').at(s * .95, .2, -.95, PI / 2).cyl(.62, .12, 20, .04); for (const z of [-.5, .4]) k.set('steel').at(s * .95, .2, z, PI / 2).cyl(.87, .14, 22, .03); k.set('orange').at(s * .95, .2, -.05, PI / 2).cyl(.85, .22, 22, .02); }
+        else { k.push(s * 1.3, -.1, .1, 0, s * PI / 2, 0); k.set('bone').at(0, 0, 0, -.2).plate([[-1.35, 1.1], [1.05, 1.1], [1.35, .3], [1.05, -1.7], [-.8, -1.7], [-1.35, -.5]], .3, .09); k.set('bone2').at(-.1, -.4, .19, -.2).box(1.5, 1.3, .12, .04); k.set('orange').at(-.05, .7, .2, -.2).box(1.8, .2, .08, .02); k.set('black').at(-.1, -.4, .27, -.2).box(1.1, .1, .06, .01); k.pop(); } });
+      D['skirt' + q].geo = kit(k => { k.set('frame').at(s * .1, 0, 0).box(.4, .3, .8, .06); k.set('bone').at(s * .36, -.42, .05).box(.42, .8, 1.25, .08); k.set('bone2').at(s * .6, -.42, .05).box(.08, .55, .95, .03); for (let i = 0; i < 3; i++) k.set('brass').at(s * .4, .04, -.3 + i * .34).cyl(.11, .34, 10, .04, .06); });
+      add('shin' + q, k => { k.set('steel').at(0, -1.1, -.85, .2).cyl(.13, 1.7, 12, .03); k.set('bone').at(0, -1.95, -1.15, .5).plate([[-.5, .6], [.5, .6], [.62, -.2], [0, -.75], [-.62, -.2]], .2, .06); k.set('orange').at(0, -1.7, -1.24, .5).box(.6, .1, .08, .02); k.energy(3).at(s * .5, -1, .2).box(.05, .8, .1, .01); });
+      add('foot' + q, k => { k.set('bone').at(0, -.2, .6, .22).box(1.15, .3, 1.2, .1, { tx: .8 }); k.mirrorX(e => { k.set('black').at(e * .55, -.5, .75, 0, e * .4, 0).box(.3, .24, 1.3, .06, { tz: .7 }); }); });
+    }
+    add('torso', k => {
+      k.set('bone').at(0, 2.35, 1.0, -.3).box(2.1, .24, .9, .07); k.set('orange').at(0, 1.2, 1.42, .16).box(.7, .12, .1, .02); k.set('frame').at(0, 2.5, -2.05, -.2).box(1.9, .8, .7, .1); k.set('bone').at(0, 3.0, -2.2, -.2).box(1.7, .5, .8, .1);
+      k.mirrorX(s => { k.push(s * .48, 2.6, -2.15, -.2, 0, s * -.05); k.set('metalD').at(0, 1.7, 0).cyl(.27, 3.9, 16, .05); k.set('steel').at(0, .7, 0).cyl(.36, .5, 16, .05); k.set('bone').at(0, 1.6, -.1).box(.62, 1.2, .5, .08); for (let i = 0; i < 4; i++) k.set('steel').at(0, 2.4 + i * .28, 0).cyl(.33, .1, 16, .02); k.energy(4).at(0, 1.6, -.38).box(.1, 1, .06, .01); k.set('black').at(0, 3.75, 0).cyl(.38, .7, 16, .06); k.set('orange').at(0, 3.42, 0).cyl(.39, .1, 16, .02); k.energy(5).at(0, 4.12, 0).cyl(.2, .05, 14, .01); k.pop(); });
+    });
+  }
   return D;
 }
 // Paint: every body colour is swapped in place, so changing a scheme costs nothing at run time.
 export const PAINTS = {
-  foundry: { name: 'Foundry', c: {} },
+  foundry: { name: 'Factory', c: {} },
   nightwatch: { name: 'Nightwatch', c: { bone: [[.035, .042, .06], .36, .35], bone2: [[.10, .115, .15], .42, .35], orange: [[.05, .5, .62], .35, .2] } },
   arctic: { name: 'Arctic', c: { bone: [[.86, .9, .94], .34, .05], bone2: [[.30, .40, .50], .42, .12], orange: [[.03, .20, .60], .36, .2] } },
   crimson: { name: 'Crimson', c: { bone: [[.40, .018, .016], .32, .25], bone2: [[.075, .07, .075], .42, .4], orange: [[.85, .72, .5], .4, .2] } },
@@ -172,8 +217,9 @@ export const PAINTS = {
   gold: { name: 'Sovereign', c: { bone: [[.90, .56, .16], .17, 1], bone2: [[.045, .04, .04], .3, .6], orange: [[.80, .80, .78], .15, 1] } },
 };
 const enc = c => c.map(v => Math.min(255, Math.round(Math.sqrt(v) * 255))), H16 = v => typeof Float16Array !== 'undefined' ? v : THREE.DataUtils.toHalfFloat(v); // three stores half floats as Float16Array where the browser has it
-export function repaint(type, id) {
-  const P = (PAINTS[id] || PAINTS.foundry).c, map = new Map(); for (const n of ['bone', 'bone2', 'orange']) { const t = P[n] || PAL[n]; map.set(enc(PAL[n][0]).join(), [enc(t[0]), H16(t[1]), H16(t[2])]); }
+export const livery = (id, f) => PAINTS[id] && id !== 'foundry' ? PAINTS[id].c : FRAMES[f]?.c || {}; // unpainted, every machine wears its own colours
+export function repaint(type, id, f) {
+  const P = livery(id, f), map = new Map(); for (const n of ['bone', 'bone2', 'orange']) { const t = P[n] || PAL[n]; map.set(enc(PAL[n][0]).join(), [enc(t[0]), H16(t[1]), H16(t[2])]); }
   for (const n in type.parts) { const g = type.parts[n].mesh.geometry, C = g.attributes.aCol, M = g.attributes.aMat; const o = g.userData.o || (g.userData.o = [C.array.slice(), M.array.slice()]); C.array.set(o[0]); M.array.set(o[1]); for (let i = 0; i < C.count; i++) { const k = map.get(o[0][i * 4] + ',' + o[0][i * 4 + 1] + ',' + o[0][i * 4 + 2]); if (!k || o[1][i * 4 + 2]) continue; C.array.set(k[0], i * 4); M.array[i * 4] = k[1]; M.array[i * 4 + 1] = k[2]; } C.needsUpdate = M.needsUpdate = true; }
 }
 const PIST = [ // boneA, offsetA, boneB, offsetB, radius, sleeve length (offsets mirrored for side 1)
@@ -188,8 +234,8 @@ export class Mech {
     this.en = en; this.mat = uber(tex.armor, { scale: .30, instanced: true, env: 1.15, glow: en, seam: this.seam = { value: 0 } }); this.rigs = {}; this.paint = 'foundry'; this.setFrame('vanguard'); this.pist = new Pistons(this.mat, 44); this.swing = [0, 0]; this.swDir = [1, 1];
     this.hipYaw = 0; this.phase = 0; this.w = { run: 0, boost: 0, air: 0 }; this.crouch = new Spring(150, 15); this.leanX = new Spring(120, 17); this.leanZ = new Spring(120, 17); this.rec = [new Spring(320, 22), new Spring(320, 22)]; this.podRec = [new Spring(260, 20), new Spring(260, 20)]; this.torsoKick = new Spring(200, 18); this.spin = [0, 0]; this.spinV = [0, 0]; this.hatch = [0, 0]; this.pump = [0, 0]; this.od = 0; this.fl = { main: 0, jet: 0, side: 0 }; this.swap = [1, 1]; this.show = ['vulcan', 'shot']; this.flash = 0; this.dmg = 0; this.stepSide = 0; this.gimbal = [0, 0]; this.vPrev = new THREE.Vector3(); this.t = 0; this.idleTwist = 0; this.podShow = ['missile', 'rocket'];
   }
-  setFrame(f) { if (!FRAMES[f]) f = 'vanguard'; let r = this.rigs[f]; if (!r) { r = this.rigs[f] = new RigType(defs(f), this.mat, 2).spawn(); for (const q of [0, 1]) r.nodes['thigh' + q].rotation.order = 'ZXY'; if (this.paint !== 'foundry') repaint(r.type, this.paint); } this.frame = f; this.sc = FRAMES[f].sc; r.root.scale.setScalar(this.sc); r.root.visible = true; this.rig = r; this.n = r.nodes; }
-  setPaint(p) { this.paint = PAINTS[p] ? p : 'foundry'; for (const f in this.rigs) repaint(this.rigs[f].type, this.paint); }
+  setFrame(f) { if (!FRAMES[f]) f = 'vanguard'; let r = this.rigs[f]; if (!r) { r = this.rigs[f] = new RigType(defs(f), this.mat, 2).spawn(); for (const q of [0, 1]) r.nodes['thigh' + q].rotation.order = 'ZXY'; repaint(r.type, this.paint, f); } this.frame = f; this.sc = FRAMES[f].sc; r.root.scale.setScalar(this.sc); r.root.visible = true; this.rig = r; this.n = r.nodes; }
+  setPaint(p) { this.paint = PAINTS[p] ? p : 'foundry'; for (const f in this.rigs) repaint(this.rigs[f].type, this.paint, f); }
   slash(q) { this.swing[q] = 1; this.swDir[q] *= -1; }
   setWeapons(arms, pods) { this.next = arms; for (const q of [0, 1]) { if (this.show[q] !== arms[q]) { this.swap[q] = 0; } } this.podShow = pods; }
   nodeWorld(name, x, y, z, out) { return out.set(x, y, z).applyMatrix4(this.n[name].matrixWorld); }
