@@ -16,7 +16,7 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 
 - Damage charges the ultimate. Using it also starts Overdrive: eight seconds of extra speed, damage and fire rate.
 - Upgrades between waves, including some that only fit one mech and weapons that fire themselves. Paint jobs are earned; Leaderboards, Your runs, lists what each one needs.
-- Two battlefields, which take turns from one run to the next: the Foundry District and the Frozen Shipyard, where vents under the ice throw anything standing on them.
+- Fourteen battlefields, almost everything in them destructible. Killing the boss every fifth wave moves you to the next one, in a shuffled order with no repeats until you have seen them all: Leviathan Deep (fought gliding on open water), Foundry District, Frozen Shipyard, Buried Kings, Neon Sprawl, Drowned Temple, The Caldera, Crystal Hollow, Orbital Ring, Mirror Flats, Cathedral of Iron, Redline Canyon, The Last Carnival and Blossom Shrine. They are defined in `src/maps1.js`, `src/maps2.js` and `src/themes.js`.
 - Bosses every fifth wave: Moloch on 5, 15, 25 and Vesper on 10, 20, 30.
 - A score card to paste into a chat.
 - Photo mode, from the pause menu.

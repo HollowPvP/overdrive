@@ -247,7 +247,9 @@ export class Mech {
   // s: {pos, vel, yaw, pitch, aim:Vector3, ground, boosting, dash, jet, wish:{x,z}}
   update(dt, s) {
     this.t += dt; const n = this.n, W = this.w, v = s.vel, sp = Math.hypot(v.x, v.z) / this.sc, od = this.od; this.seam.value = od * (.85 + .15 * Math.sin(this.t * 23)) + (this.surge = Math.max(0, (this.surge || 0) - dt * 1.1)) * 2.6;
-    const wa = s.ground ? 0 : 1, wb = s.ground && (s.boosting || s.dash > 0) && sp > 20 ? 1 : 0, wr = s.ground && !wb && sp > 2 ? clamp(sp / 16, 0, 1) : 0;
+    // on open water it does not walk: it stands on its own thrust and carves
+    const sea = G.world?.sea, wy = sea ? s.pos.y - sea.y(s.pos.x, s.pos.z) : 9, glide = sea && s.ground && wy < 1.2; if (glide && dt) sea.wake(this, s.pos.x, s.pos.z, v.x, v.z, 2.6 * this.sc, dt, s.boosting || s.dash > 0); else if (sea && s.jet && wy < 18 && Math.random() < dt * 30) { sea.stir(s.pos.x, s.pos.z, 4, 0, .22, -4 * (1 - wy / 18), .3); sea.mist(s.pos.x, s.pos.z, 3.5, 1, 4); }
+    const wa = s.ground ? 0 : 1, wb = glide ? .55 + .45 * clamp(sp / 24, 0, 1) : s.ground && (s.boosting || s.dash > 0) && sp > 20 ? 1 : 0, wr = s.ground && !wb && sp > 2 ? clamp(sp / 16, 0, 1) : 0;
     W.air = damp(W.air, wa, 14, dt); W.boost = damp(W.boost, wb, 13, dt); W.run = damp(W.run, wr, 13, dt);
     // hips follow travel direction; walk backwards rather than spin round
     let dir = 1, ty = s.yaw; if (sp > 3) { const my = Math.atan2(v.x, v.z), d = wrapPi(my - s.yaw); if (Math.abs(d) > 1.9) { dir = -1; ty = my + PI; } else ty = my; ty = s.yaw + clamp(wrapPi(ty - s.yaw), -1.05, 1.05); } else if (Math.abs(wrapPi(s.yaw - this.hipYaw)) < .5 && !this.turning) ty = this.hipYaw;

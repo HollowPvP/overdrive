@@ -5,30 +5,47 @@ import { Kit } from './kit.js';
 import { uber, floorMaterial } from './materials.js';
 import { RigType, Part } from './rig.js';
 import { T } from './particles.js';
-import { buildShipyard, updateVents } from './shipyard.js';
+import { updateVents } from './shipyard.js';
+import { MAPS } from './maps.js';
+import { KINDS } from './props.js';
+import { Sea } from './sea.js';
 import { Ruins } from './destruct.js';
 import { Ocean } from './ocean.js';
-export const ARENA = 192;
+import { ARENA } from './mapkit.js';
+export { ARENA };
 const TAU = Math.PI * 2;
+let MATS = null;
 export class World {
   constructor(tex, kind = 'foundry') {
-    this.kind = kind; this.root = new THREE.Group(); G.scene.add(this.root); this.vents = []; this.titans = []; this.cols = []; this.props = []; this.emit = []; this.cones = []; this.structs = []; this.t = 0; this.boomT = 2;
-    const K = this.K = { m: new Kit(), c: new Kit(), f: new Kit(), g: new Kit() }; this.R = rng(kind === 'foundry' ? 9177 : 4411);
-    if (kind === 'foundry') { this.layout(); this.perimeter(); this.skyline(); } else buildShipyard(this);
-    this.mats = { m: uber(tex.metal, { scale: .062 }), c: uber(tex.concrete, { scale: .11 }), f: uber(tex.metal, { scale: .02, windows: true }), g: uber(tex.concrete, { scale: .018 }) };
+    this.kind = kind; this.root = new THREE.Group(); G.scene.add(this.root); this.vents = []; this.titans = []; this.cols = []; this.props = []; this.emit = []; this.cones = []; this.structs = []; this.t = 0; this.boomT = 2; this.fix = []; this.fid = 1e5; const D = this.def = MAPS[kind]; this.dustC = D.dust; this.tex = tex;
+    const K = this.K = { m: new Kit(), c: new Kit(), f: new Kit(), g: new Kit() }; this.R = rng(D.seed);
+    D.build(this);
+    this.mats = MATS ||= { m: uber(tex.metal, { scale: .062 }), c: uber(tex.concrete, { scale: .11 }), f: uber(tex.metal, { scale: .02, windows: true }), g: uber(tex.concrete, { scale: .018 }) };
     for (const k in K) { if (!K[k].P.length) continue; const far = k === 'f' || k === 'g'; for (const g of K[k].chunks(far ? 420 : 72)) { const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = !far; m.receiveShadow = !far; m.matrixAutoUpdate = false; this.root.add(m); } }
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200).rotateX(-Math.PI / 2), floorMaterial(tex.floor)); fl.receiveShadow = true; this.root.add(fl);
-    if (kind === 'foundry') this.makeMolten(); else { const l = this.coreL = new THREE.PointLight(0xffb070, 620, 110, 1.6); l.position.set(-6, 34, 0); this.root.add(l); } this.makeCones(); this.makeTitans(); this.propTypes(tex); this.K = null; this.ruins = new Ruins(this, tex); if (kind !== 'foundry') this.ocean = new Ocean(this, tex);
+    if (D.sea) this.sea = new Sea(this, tex); else { const F = D.floor || {}, s = F.size || 3200, fl = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), floorMaterial(tex.floor, F.style, F)); fl.receiveShadow = true; this.root.add(fl); }
+    // every map carries exactly one extra light, so that no material has to be compiled again when the level changes
+    if (D.molten) this.makeMolten(); else { const [c, i, r, x, y, z] = D.light, l = this.coreL = new THREE.PointLight(c, i, r, 1.6); l.position.set(x, y, z); this.root.add(l); }
+    if (this.cones.length) this.makeCones(); if (D.war) this.makeTitans(); this.propTypes(tex); this.K = null; this.ruins = new Ruins(this, tex); if (D.harbour) this.ocean = new Ocean(this, tex); D.after?.(this, tex);
   }
+  dispose() { this.ocean?.dispose(); this.sea?.dispose(); G.scene.remove(this.root); this.root.traverse(o => o.geometry?.dispose()); this.cols = []; this.props = []; this.fix = []; this.structs = []; this.ruins.bits = []; this.ruins.live = []; }
+  // ---------- breakable scenery ----------
+  // o: { ry, s, y, rx, rz }. Everything placed here is instanced, can be shot apart, and is identical on both sides of a co-op game.
+  put(k, x, z, o = {}) {
+    const t = KINDS[k], { s = 1, y = 0, ry = this.R() * TAU, rx = 0, rz = 0 } = o, m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s)); let col; if (t.box) { const c = Math.abs(Math.cos(ry)), q = Math.abs(Math.sin(ry)), [w, d] = t.box; col = this.cbox(x, y, z, (w * c + d * q) * s, t.h * s, (w * q + d * c) * s); } else col = this.ccyl(x, y, z, t.r * s, (t.ch || t.h) * s);
+    const p = { id: this.fid++, t, k, x, y, z, s, ry, hp: t.hp * s, col, alive: true, f: 0, m, seed: this.R(), fix: true }; col.prop = p; this.fix.push(p); return p;
+  }
+  // drop n of them wherever there is room
+  strew(k, n, gap = 4, o = {}) { const { s0 = .8, s1 = 1.2, r = 368, keep = 0, ok } = o; for (let i = 0, q = 0; i < n && q < n * 12; q++) { const x = (this.R() - .5) * r, z = (this.R() - .5) * r; if (Math.hypot(x, z) < keep || Math.hypot(x, z + 62) < 15 || !this.free(x, z, gap) || ok && !ok(x, z)) continue; this.put(Array.isArray(k) ? k[this.R() * k.length | 0] : k, x, z, { s: s0 + this.R() * (s1 - s0) }); i++; } }
+  low(y) { return y < (this.sea ? 4.5 : 1); }
   // ---------- collision ----------
   cbox(x, y0, z, w, h, d) { const c = { k: 0, x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2, on: true }; this.cols.push(c); return c; }
   ccyl(x, y0, z, r, h) { const c = { k: 1, x, z, r, x0: x - r, x1: x + r, y0, y1: y0 + h, z0: z - r, z1: z + r, on: true }; this.cols.push(c); return c; }
-  groundAt(x, z, ym = 1e9, pad = 0) { let g = 0; for (const c of this.cols) { if (!c.on || c.y1 > ym || c.y1 <= g || x < c.x0 - pad || x > c.x1 + pad || z < c.z0 - pad || z > c.z1 + pad) continue; if (c.k && Math.hypot(x - c.x, z - c.z) > c.r + pad) continue; g = c.y1; } return g; }
+  groundAt(x, z, ym = 1e9, pad = 0) { let g = this.sea ? this.sea.y(x, z) : 0; for (const c of this.cols) { if (!c.on || c.y1 > ym || c.y1 <= g || x < c.x0 - pad || x > c.x1 + pad || z < c.z0 - pad || z > c.z1 + pad) continue; if (c.k && Math.hypot(x - c.x, z - c.z) > c.r + pad) continue; g = c.y1; } return g; }
   // keeps very large machines out of tall structures (and out from under the freeway)
   push(p, r, tall = 12) { for (let i = 0; i < 3; i++) for (const c of this.cols) { if (!c.on || c.y1 < tall || c.x1 - c.x0 + c.z1 - c.z0 < 5 || p.x < c.x0 - r || p.x > c.x1 + r || p.z < c.z0 - r || p.z > c.z1 + r) continue; const qx = clamp(p.x, c.x0, c.x1), qz = clamp(p.z, c.z0, c.z1); let nx = p.x - qx, nz = p.z - qz, l = Math.hypot(nx, nz); if (l > 1e-4) { if (l >= r) continue; nx /= l; nz /= l; l = r - l; } else { const a = p.x - c.x0, b = c.x1 - p.x, e = p.z - c.z0, f = c.z1 - p.z, m = Math.min(a, b, e, f); nx = m === a ? -1 : m === b ? 1 : 0; nz = nx ? 0 : m === e ? -1 : 1; l = m + r; } p.x += nx * l; p.z += nz * l; } return p; }
   // swept cylinder; resolves p in place. returns {ground, hitWall, ceil}
   move(p, v, dt, r, h, step = 1.4) {
-    const res = _res; res.ground = false; res.wall = 0; res.ceil = false; res.y = 0; const d = Math.hypot(v.x, v.y, v.z) * dt, n = Math.max(1, Math.ceil(d / .9)), s = dt / n;
+    const stick = this.sea && step > 1.3 && v.y <= 0 ? 1.1 : .02, res = _res; res.col = null; res.ground = false; res.wall = 0; res.ceil = false; res.y = 0; const d = Math.hypot(v.x, v.y, v.z) * dt, n = Math.max(1, Math.ceil(d / .9)), s = dt / n;
     for (let i = 0; i < n; i++) {
       p.x += v.x * s; p.z += v.z * s;
       for (let it = 0; it < 2; it++) for (const c of this.cols) {
@@ -36,13 +53,13 @@ export class World {
         let nx, nz, pen;
         if (c.k) { nx = p.x - c.x; nz = p.z - c.z; const l = Math.hypot(nx, nz) || .001; pen = r + c.r - l; if (pen <= 0) continue; nx /= l; nz /= l; }
         else { const qx = clamp(p.x, c.x0, c.x1), qz = clamp(p.z, c.z0, c.z1); nx = p.x - qx; nz = p.z - qz; const l = Math.hypot(nx, nz); if (l > 1e-5) { pen = r - l; if (pen <= 0) continue; nx /= l; nz /= l; } else { const a = p.x - c.x0, b = c.x1 - p.x, e = p.z - c.z0, f = c.z1 - p.z, m = Math.min(a, b, e, f); nx = nz = 0; if (m === a) nx = -1; else if (m === b) nx = 1; else if (m === e) nz = -1; else nz = 1; pen = m + r; } }
-        p.x += nx * pen; p.z += nz * pen; const vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= nx * vn; v.z -= nz * vn; res.wall = Math.max(res.wall, -vn); res.nx = nx; res.nz = nz; }
+        p.x += nx * pen; p.z += nz * pen; const vn = v.x * nx + v.z * nz; if (vn < 0) { if (-vn > res.wall) res.col = c; v.x -= nx * vn; v.z -= nz * vn; res.wall = Math.max(res.wall, -vn); res.nx = nx; res.nz = nz; }
       }
       const L = ARENA - r; if (p.x > L) { p.x = L; if (v.x > 0) v.x = 0; } if (p.x < -L) { p.x = -L; if (v.x < 0) v.x = 0; } if (p.z > L) { p.z = L; if (v.z > 0) v.z = 0; } if (p.z < -L) { p.z = -L; if (v.z < 0) v.z = 0; }
       const oy = p.y; p.y += v.y * s;
       if (v.y > 0) { for (const c of this.cols) if (c.on && c.y0 > 0 && oy + h <= c.y0 + .3 && p.y + h > c.y0 && p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1) { p.y = c.y0 - h; v.y = 0; res.ceil = true; } }
       const g = this.groundAt(p.x, p.z, oy + step, r * .45);
-      if (v.y <= 0 && p.y <= g + .02) { p.y = g; if (!res.ground) res.y = v.y; v.y = 0; res.ground = true; }
+      if (v.y <= 0 && p.y <= g + stick || this.sea && p.y < g) { p.y = g; if (!res.ground) res.y = v.y; v.y = 0; res.ground = true; }
     } return res;
   }
   // returns distance or -1; normal in this.hn
@@ -67,7 +84,7 @@ export class World {
   spot(cx, cz, r0, r1, r = 5) { for (let i = 0; i < 60; i++) { const a = Math.random() * TAU, d = rand(r0, r1), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (this.free(x, z, r)) return [x, z]; } return [clamp(cx, -150, 150), clamp(cz, -150, 150)]; }
   // ---------- architecture ----------
   // anything built inside fn becomes one structure that can be cut, toppled and broken up (see destruct.js)
-  struct(x, z, w, h, d, fn, o = {}) { const K = this.K, i = this.cols.length, e = this.emit.length; this.K = { ...K, m: new Kit(), c: new Kit() }; fn(); this.structs.push({ x, z, w, h, d, kits: { m: this.K.m, c: this.K.c }, cols: this.cols.slice(i), emit: this.emit.slice(e), ...o }); this.K = K; }
+  struct(x, z, w, h, d, fn, o = {}) { const K = this.K, i = this.cols.length, e = this.emit.length; this.K = { ...K, m: new Kit(), c: new Kit() }; fn(); this.structs.push({ x, y: 0, z, w, h, d, kits: { m: this.K.m, c: this.K.c }, cols: this.cols.slice(i), emit: this.emit.slice(e), ...o }); this.K = K; }
   // hollow body: outer walls, floor slabs, columns, a lift core and furnished rooms, so that a cut shows a real building
   shell(k, pal, x, z, w, h, d, lit = [1, .52, .18], fh = 5.6) {
     const R = this.R, n = Math.max(2, Math.round(h / fh)), s = h / n, K = this.K[k], c = this.K.c, m = this.K.m, sub = pal === 'concrete' ? 'concreteD' : 'metalD'; const cw = w * .22, cd = d * .24;
@@ -123,8 +140,10 @@ export class World {
     for (let i = 0; i < 40; i++) { const a = i * .085 + 1, y = 1 + i * (h - 1) / 40; m.set('metalD').at(x + Math.cos(a) * (r + .8), y, z + Math.sin(a) * (r + .8), 0, -a).cube(1.5, .14, .75); m.at(x + Math.cos(a) * (r + 1.5), y + 1, z + Math.sin(a) * (r + 1.5), 0, -a).cube(.09, 2, .09); }
     m.set('steel').at(x, h, z).tube([[0, r * .25, 0], [0, 3.5, 0], [r * .5, 3.5, 0], [r + 1.2, 3.2, 0], [r + 1.2, -h + .2, 0]], .42, 9, 5); this.lamp(x, h + r * .3 + .4, z, .5, .8, .5, [1, .08, .03], 12); this.ccyl(x, 0, z, r, h + .5); this.ccyl(x, h, z, r * .6, r * .24);
   }
-  container(x, y, z, rot, pal) { const L = 12, W = 3.4, H = 3.6, m = this.K.m, w = rot ? W : L, d = rot ? L : W; m.push(x, y, z, 0, rot ? Math.PI / 2 : 0); m.set(pal).at(0, H / 2, 0).box(L, H, W, .12); for (const s of [-1, 1]) { for (let i = 0; i < 17; i++) m.at(-L / 2 + .8 + i * .65, H / 2, s * (W / 2 + .04)).cube(.3, H - .6, .14); m.at(s * (L / 2 + .04), H / 2, .75).box(.14, H - .5, 1.3, .04); m.at(s * (L / 2 + .04), H / 2, -.75).box(.14, H - .5, 1.3, .04); m.set('metalD'); m.at(s * (L / 2 + .16), H / 2, .3).cube(.1, H - .4, .1); m.at(s * (L / 2 + .16), H / 2, -.3).cube(.1, H - .4, .1); m.set(pal); } m.set('metalD'); for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [.18, H - .18]) m.at(a * (L / 2 - .15), c, b * (W / 2 - .12)).cube(.5, .4, .45); m.pop(); this.cbox(x, y, z, w, H, d); }
-  ruin(x, z, nx, nz, fl) {
+  container(x, y, z, rot, pal) { this.struct(x, z, rot ? 3.4 : 12, 3.6, rot ? 12 : 3.4, () => this._container(x, y, z, rot, pal), { small: 1, y, hp: 300, mat: 'metal' }); }
+  _container(x, y, z, rot, pal) { const L = 12, W = 3.4, H = 3.6, m = this.K.m, w = rot ? W : L, d = rot ? L : W; m.push(x, y, z, 0, rot ? Math.PI / 2 : 0); m.set(pal).at(0, H / 2, 0).box(L, H, W, .12); for (const s of [-1, 1]) { for (let i = 0; i < 17; i++) m.at(-L / 2 + .8 + i * .65, H / 2, s * (W / 2 + .04)).cube(.3, H - .6, .14); m.at(s * (L / 2 + .04), H / 2, .75).box(.14, H - .5, 1.3, .04); m.at(s * (L / 2 + .04), H / 2, -.75).box(.14, H - .5, 1.3, .04); m.set('metalD'); m.at(s * (L / 2 + .16), H / 2, .3).cube(.1, H - .4, .1); m.at(s * (L / 2 + .16), H / 2, -.3).cube(.1, H - .4, .1); m.set(pal); } m.set('metalD'); for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [.18, H - .18]) m.at(a * (L / 2 - .15), c, b * (W / 2 - .12)).cube(.5, .4, .45); m.pop(); this.cbox(x, y, z, w, H, d); }
+  ruin(x, z, nx, nz, fl) { this.struct(x, z, nx * 9 + 2, fl * 8 + 3, nz * 9 + 2, () => this._ruin(x, z, nx, nz, fl), { hp: 2400 }); }
+  _ruin(x, z, nx, nz, fl) {
     const R = this.R, c = this.K.c, s = 9, H = 8, W = nx * s, D = nz * s, X = i => x - W / 2 + i * s, Z = j => z - D / 2 + j * s; const alive = (i, j, f) => f < fl - Math.floor(((i + j) / (nx + nz)) * fl * 1.1 + R() * .7);
     this.B('c', 'concreteD', x, 0, z, W + 3, .5, D + 3, .15);
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { let t = 0; for (let f = 0; f < fl; f++) if (alive(i, j, f)) t = f + 1; else break; const h = t ? t * H : 1.5 + R() * 3; this.B('c', 'concrete', X(i), 0, Z(j), 1.5, h, 1.5, .15); this.cbox(X(i), 0, Z(j), 1.5, h, 1.5); if (!t || t < fl) for (let q = 0; q < 5; q++) c.set('rust').at(X(i) + (R() - .5) * 1.1, h + .7, Z(j) + (R() - .5) * 1.1, (R() - .5) * .7, 0, (R() - .5) * .7).cube(.09, 2.2, .09); }
@@ -135,7 +154,8 @@ export class World {
     for (let q = 0; q < 34; q++) { const a = x + W * .3 + (R() - .3) * W * .6, b = z + D * .2 + (R() - .3) * D * .8, k = .5 + R() * 2.2; c.set(R() < .5 ? 'concrete' : 'concreteD').at(a, k * .25, b, R() * 3, R() * 3, R()).box(k * 1.5, k * .6, k, .12); }
     this.emit.push({ k: 'smoke', x: x + W * .3, y: 2, z: z + D * .2, s: 4, r: .2, t: 0 });
   }
-  pylon(x, z, h, w = 3) { const m = this.K.m; this.B('c', 'concreteD', x, 0, z, w + 1.6, 1.6, w + 1.6, .2); m.set('metal'); for (const a of [-1, 1]) for (const b of [-1, 1]) m.at(x + a * w / 2, h / 2, z + b * w / 2).cube(.45, h, .45); for (let y = 1.6; y < h - 2; y += 3.2) { for (const s of [-1, 1]) { m.bar([x - w / 2, y, z + s * w / 2], [x + w / 2, y + 3.2, z + s * w / 2], .2); m.bar([x + s * w / 2, y + 3.2, z - w / 2], [x + s * w / 2, y, z + w / 2], .2); m.at(x, y, z + s * w / 2).cube(w, .25, .25); m.at(x + s * w / 2, y, z).cube(.25, .25, w); } } this.cbox(x, 0, z, w + .5, h, w + .5); }
+  pylon(x, z, h, w = 3) { this.struct(x, z, w, h, w, () => this._pylon(x, z, h, w), { small: 1, hp: 700, mat: 'metal' }); }
+  _pylon(x, z, h, w) { const m = this.K.m; this.B('c', 'concreteD', x, 0, z, w + 1.6, 1.6, w + 1.6, .2); m.set('metal'); for (const a of [-1, 1]) for (const b of [-1, 1]) m.at(x + a * w / 2, h / 2, z + b * w / 2).cube(.45, h, .45); for (let y = 1.6; y < h - 2; y += 3.2) { for (const s of [-1, 1]) { m.bar([x - w / 2, y, z + s * w / 2], [x + w / 2, y + 3.2, z + s * w / 2], .2); m.bar([x + s * w / 2, y + 3.2, z - w / 2], [x + s * w / 2, y, z + w / 2], .2); m.at(x, y, z + s * w / 2).cube(w, .25, .25); m.at(x + s * w / 2, y, z).cube(.25, .25, w); } } this.cbox(x, 0, z, w + .5, h, w + .5); }
   pipes(ax, az, bx, bz, y) { // pipe bridge on pylons
     const L = Math.hypot(bx - ax, bz - az), along = Math.abs(bx - ax) > 1 ? 0 : 1, n = Math.round(L / 26); for (let i = 0; i <= n; i++) this.pylon(ax + (bx - ax) * i / n, az + (bz - az) * i / n, y);
     const cx = (ax + bx) / 2, cz = (az + bz) / 2, m = this.K.m; const S = (a, b, c) => along ? [c, b, a] : [a, b, c]; this.B('m', 'metalD', cx, y - .3, cz, ...S(L, .5, 5), .08); this.cbox(cx, y - .3, cz, ...S(L, 2.6, 5));
@@ -152,8 +172,10 @@ export class World {
       else if (R() < .7) { const h = 9; this.K.m.set('metalD').at(x, y + h / 2, z).cube(.3, h, .3); this.K.m.at(x, y + h, z).cube(...S(.25, .25, 7)); for (const e of [-1, 1]) { this.lamp(x + (along ? e * 3.2 : 0), y + h - .18, z + (along ? 0 : e * 3.2), ...S(.5, .14, 1.5), [1, .72, .42], 14); this.cones.push([x + (along ? e * 3.2 : 0), y + h - .2, z + (along ? 0 : e * 3.2), 5, h]); } }
     }
   }
-  floodlight(x, z, h = 20, C = [1, .8, .58]) { const m = this.K.m; this.B('c', 'concreteD', x, 0, z, 2.4, 1.4, 2.4, .2); m.set('metalD').at(x, h / 2, z).cyl(.4, h, 10, .05, .25); m.at(x, h, z).box(4.4, .5, .6, .08); for (let i = -1; i <= 1; i++) { m.set('black').at(x + i * 1.4, h - .5, z).box(1.1, .7, 1, .1); this.lamp(x + i * 1.4, h - .9, z, .85, .12, .75, C, 16); } this.cones.push([x, h - .9, z, 8.5, h - .9]); this.ccyl(x, 0, z, .7, h); }
-  wall(x, z, w, h, d) { this.B('c', 'concrete', x, 0, z, w, h, d, .25, w > d ? { tz: .6 } : { tx: .6 }); const m = this.K.m; m.set('yellow').at(x, h - .1, z).box(w > d ? w - .4 : d * .1 + .8, .3, w > d ? .9 : d - .4, .05); this.cbox(x, 0, z, w > d ? w : w * .85, h, w > d ? d * .85 : d); }
+  floodlight(x, z, h = 20, C = [1, .8, .58]) { this.struct(x, z, 4.4, h, 2.4, () => this._floodlight(x, z, h, C), { small: 1, hp: 160, mat: 'metal' }); }
+  _floodlight(x, z, h, C) { const m = this.K.m; this.B('c', 'concreteD', x, 0, z, 2.4, 1.4, 2.4, .2); m.set('metalD').at(x, h / 2, z).cyl(.4, h, 10, .05, .25); m.at(x, h, z).box(4.4, .5, .6, .08); for (let i = -1; i <= 1; i++) { m.set('black').at(x + i * 1.4, h - .5, z).box(1.1, .7, 1, .1); this.lamp(x + i * 1.4, h - .9, z, .85, .12, .75, C, 16); } this.cones.push([x, h - .9, z, 8.5, h - .9]); this.ccyl(x, 0, z, .7, h); }
+  wall(x, z, w, h, d, pal) { this.struct(x, z, w, h, d, () => this._wall(x, z, w, h, d), { small: 1, hp: 420 }); }
+  _wall(x, z, w, h, d) { this.B('c', 'concrete', x, 0, z, w, h, d, .25, w > d ? { tz: .6 } : { tx: .6 }); const m = this.K.m; m.set('yellow').at(x, h - .1, z).box(w > d ? w - .4 : d * .1 + .8, .3, w > d ? .9 : d - .4, .05); this.cbox(x, 0, z, w > d ? w : w * .85, h, w > d ? d * .85 : d); }
   core() { // molten reactor at map centre
     const m = this.K.m, c = this.K.c; this.B('c', 'concrete', 0, 0, 0, 58, 5, 58, .5, { tx: .97, tz: .97 }); this.cbox(0, 0, 0, 57, 5, 57); this.B('m', 'metal', 0, 5, 0, 38, 7, 38, .4); this.cbox(0, 5, 0, 38, 7, 38);
     for (const s of [-1, 1]) for (let i = -3; i <= 3; i++) { this.B('c', 'concreteD', i * 8.6, 0, s * 29, 1.6, 5.2, 1.6, .15); this.B('c', 'concreteD', s * 29, 0, i * 8.6, 1.6, 5.2, 1.6, .15); if (i < 3) { this.lamp(i * 8.6 + 4.3, 3.9, s * 28.75, 4.6, .3, .2, [1, .36, .07], 5); this.lamp(s * 28.75, 3.9, i * 8.6 + 4.3, .2, .3, 4.6, [1, .36, .07], 5); } this.B('m', 'metalD', i * 5.6, 5, s * 19.2, 1.4, 6.6, .9, .12); this.B('m', 'metalD', s * 19.2, 5, i * 5.6, .9, 6.6, 1.4, .12); if (i < 3) { this.B('m', 'black', i * 5.6 + 2.8, 6.4, s * 19, 3.4, 3.6, .4, .08); this.B('m', 'black', s * 19, 6.4, i * 5.6 + 2.8, .4, 3.6, 3.4, .08); } }
@@ -183,11 +205,14 @@ export class World {
     for (const [x, z] of [[-42, -34], [44, -34], [-44, 30], [44, 30], [0, 78], [-70, -40], [150, -10], [-150, 24], [62, 112], [-40, 130], [20, -112], [146, -150], [-60, -150], [-176, 176]]) this.floodlight(x, z, 17 + R() * 6);
     for (let i = 0; i < 90; i++) { const x = (R() - .5) * 370, z = (R() - .5) * 370; if (!this.free(x, z, 3)) continue; const k = .4 + R() * 1.1; this.K.c.set(R() < .5 ? 'concrete' : 'concreteD').at(x, k * .2, z, R() * 3, R() * 3, R() * .5).box(k * 1.6, k * .6, k, .1); if (R() < .4) this.K.m.set('rust').at(x + 1, .2, z, 0, R() * 3, .1).cube(2 + R() * 2, .12, .12); }
   }
-  platform(x, z, w, h, d) { this.B('m', 'metal', x, h - 1.2, z, w, 1.2, d, .15); this.cbox(x, h - 1.2, z, w, 1.2, d); this.fence(x, h, z, w, d); for (const a of [-1, 1]) for (const b of [-1, 1]) { this.B('m', 'metalD', x + a * (w / 2 - 1), 0, z + b * (d / 2 - 1), 1.1, h, 1.1, .1); this.cbox(x + a * (w / 2 - 1), 0, z + b * (d / 2 - 1), 1.1, h, 1.1); this.K.m.set('metalD').bar([x + a * (w / 2 - 1), h * .4, z + b * (d / 2 - 1)], [x + a * (w / 2 - 4), h - 1, z + b * (d / 2 - 1)], .35); } for (let i = 0; i < 4; i++) this.lamp(x + (i - 1.5) * w / 4, h - .6, z + d / 2 + .02, w / 7, .2, .1, [1, .5, .15], 5); }
-  gantry(x, z, w, h) { const m = this.K.m; for (const s of [-1, 1]) { for (const q of [-1, 1]) { this.B('m', 'yellow', x + s * w / 2, 0, z + q * 9, 2, h, 2, .2, { tx: .8, tz: .8 }); this.cbox(x + s * w / 2, 0, z + q * 9, 2, h, 2); this.B('m', 'black', x + s * w / 2, 0, z + q * 9, 3.6, 1.8, 4.4, .2); } m.set('yellow').at(x + s * w / 2, h * .55, z).box(1.2, 1.2, 17, .15); m.bar([x + s * w / 2, h * .55, z - 8], [x + s * w / 2, h - 1, z], .7); m.bar([x + s * w / 2, h * .55, z + 8], [x + s * w / 2, h - 1, z], .7); m.at(x + s * w / 2, h, z).box(2.4, 2, 22, .2); }
+  platform(x, z, w, h, d) { this.struct(x, z, w, h + 3, d, () => this._platform(x, z, w, h, d), { small: 1, hp: 900, mat: 'metal' }); }
+  _platform(x, z, w, h, d) { this.B('m', 'metal', x, h - 1.2, z, w, 1.2, d, .15); this.cbox(x, h - 1.2, z, w, 1.2, d); this.fence(x, h, z, w, d); for (const a of [-1, 1]) for (const b of [-1, 1]) { this.B('m', 'metalD', x + a * (w / 2 - 1), 0, z + b * (d / 2 - 1), 1.1, h, 1.1, .1); this.cbox(x + a * (w / 2 - 1), 0, z + b * (d / 2 - 1), 1.1, h, 1.1); this.K.m.set('metalD').bar([x + a * (w / 2 - 1), h * .4, z + b * (d / 2 - 1)], [x + a * (w / 2 - 4), h - 1, z + b * (d / 2 - 1)], .35); } for (let i = 0; i < 4; i++) this.lamp(x + (i - 1.5) * w / 4, h - .6, z + d / 2 + .02, w / 7, .2, .1, [1, .5, .15], 5); }
+  gantry(x, z, w, h) { this.struct(x, z, w + 22, h + 6, 22, () => this._gantry(x, z, w, h), { hp: 5200 }); }
+  _gantry(x, z, w, h) { const m = this.K.m; for (const s of [-1, 1]) { for (const q of [-1, 1]) { this.B('m', 'yellow', x + s * w / 2, 0, z + q * 9, 2, h, 2, .2, { tx: .8, tz: .8 }); this.cbox(x + s * w / 2, 0, z + q * 9, 2, h, 2); this.B('m', 'black', x + s * w / 2, 0, z + q * 9, 3.6, 1.8, 4.4, .2); } m.set('yellow').at(x + s * w / 2, h * .55, z).box(1.2, 1.2, 17, .15); m.bar([x + s * w / 2, h * .55, z - 8], [x + s * w / 2, h - 1, z], .7); m.bar([x + s * w / 2, h * .55, z + 8], [x + s * w / 2, h - 1, z], .7); m.at(x + s * w / 2, h, z).box(2.4, 2, 22, .2); }
     for (const q of [-1, 1]) { m.set('yellow').at(x, h + 1.4, z + q * 4).box(w + 22, 2.6, 1.4, .2); for (let i = 0; i < 20; i++) m.bar([x - w / 2 - 9 + i * 4, h + 2.6, z + q * 4], [x - w / 2 - 7 + i * 4, h + 5.2, z], .3); } m.at(x, h + 5.3, z).box(w + 20, .6, .7, .1); m.set('metalD').at(x + 8, h - .4, z).box(9, 2.6, 10, .3); this.lamp(x + 8, h - 1.8, z, 6, .15, 1, [1, .7, .4], 9); m.set('black'); for (const a of [-1, 1]) m.at(x + 8 + a * 1.4, h - 8, z).cube(.16, 13, .16); m.set('yellow').at(x + 8, h - 15, z).box(5, 1.6, 2.6, .2); this.cbox(x, h, z, w + 20, 3, 10); }
-  wreck(x, z) { // half-buried war colossus
-    const m = this.K.m; m.push(x, -2, z, -.25, .7, .35); m.set('hull').at(0, 7, 0).box(17, 14, 22, 1.6, { tx: .7, tz: .8 }); m.set('hull2').at(0, 11, 9).box(12, 8, 7, 1, { tx: .7 }); m.set('black').at(0, 11, 12.6).box(8, 2.4, 1, .3); m.set('frame'); for (let i = 0; i < 6; i++) m.at(0, 13.6, -9 + i * 3.4).tube([[-7, -3, 0], [-5, 1, 0], [0, 2.4, 0], [5, 1, 0], [7, -3, 0]], .5, 8, 4); m.set('hull').at(-13, 6, 2, 0, 0, .5).box(8, 16, 9, 1); m.set('steel').at(-15, 7, 20, Math.PI / 2 - .15, 0, 0).cyl(1.9, 34, 18, .3); m.set('metalD').at(-15, 9.4, 34, Math.PI / 2 - .15, 0, 0).cyl(2.6, 6, 18, .4); m.set('frame').at(12, 3, 10, .9, 0, -.6).cyl(2.2, 20, 14, .4); m.set('hull2').at(16, 3, 17, .4, .4, 0).box(8, 5, 12, .8); m.pop(); this.cbox(x, 0, z, 20, 11, 20); this.emit.push({ k: 'fire', x: x - 3, y: 11, z: z - 2, s: 3, r: .07, t: 0 }, { k: 'smoke', x: x - 3, y: 13, z: z - 2, s: 6, r: .16, t: 0 }); }
+  wreck(x, z) { this.struct(x, z, 34, 26, 40, () => this._wreck(x, z), { hp: 3200 }); }
+  _wreck(x, z) { // half-buried war colossus
+    const m = this.K.m; m.push(x, -2, z, -.25, .7, .35); m.set('hull').at(0, 7, 0).box(17, 14, 22, 1.6, { tx: .7, tz: .8 }); m.set('hull2').at(0, 11, 9).box(12, 8, 7, 1, { tx: .7 }); m.set('black').at(0, 11, 12.6).box(8, 2.4, 1, .3); m.set('frame'); for (let i = 0; i < 6; i++) m.tube([[-7, -3, 0], [-5, 1, 0], [0, 2.4, 0], [5, 1, 0], [7, -3, 0]].map(p => [p[0], p[1] + 13.6, i * 3.4 - 9]), .5, 8, 4); m.set('hull').at(-13, 6, 2, 0, 0, .5).box(8, 16, 9, 1); m.set('steel').at(-15, 7, 20, Math.PI / 2 - .15, 0, 0).cyl(1.9, 34, 18, .3); m.set('metalD').at(-15, 9.4, 34, Math.PI / 2 - .15, 0, 0).cyl(2.6, 6, 18, .4); m.set('frame').at(12, 3, 10, .9, 0, -.6).cyl(2.2, 20, 14, .4); m.set('hull2').at(16, 3, 17, .4, .4, 0).box(8, 5, 12, .8); m.pop(); this.cbox(x, 0, z, 20, 11, 20); this.emit.push({ k: 'fire', x: x - 3, y: 11, z: z - 2, s: 3, r: .07, t: 0 }, { k: 'smoke', x: x - 3, y: 13, z: z - 2, s: 6, r: .16, t: 0 }); }
   perimeter() {
     const R = this.R, A = ARENA + 6, m = this.K.m;
     for (let side = 0; side < 4; side++) for (let i = -8; i < 8; i++) {
@@ -217,9 +242,9 @@ export class World {
   makeCones() {
     const g = new THREE.ConeGeometry(1, 1, 24, 1, true).translate(0, -.5, 0), n = this.cones.length; const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: 'varying float vY;varying vec3 vN,vV;void main(){vY=-position.y;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vN=vec3(normal.x,0.,normal.z);vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: 'varying float vY;varying vec3 vN,vV;void main(){float f=abs(dot(normalize(vV.xz),normalize(vN.xz+1e-4)));float d=length(vV);gl_FragColor=vec4(' + (this.kind === 'foundry' ? 'vec3(1.,.66,.36)' : 'vec3(.62,.80,1.05)') + '*pow(f,2.2)*pow(max(1.-vY,0.),1.5)*.26*smoothstep(4.,20.,d)*exp(-d*.006),1.);}' });
+      fragmentShader: 'varying float vY;varying vec3 vN,vV;void main(){float f=abs(dot(normalize(vV.xz),normalize(vN.xz+1e-4)));float d=length(vV);gl_FragColor=vec4(' + (`vec3(${this.def.cone.map(v => v.toFixed(3))})`) + '*pow(f,2.2)*pow(max(1.-vY,0.),1.5)*.26*smoothstep(4.,20.,d)*exp(-d*.006),1.);}' });
     const im = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(); this.cones.forEach(([x, y, z, r, h], i) => { M.makeScale(r, h, r).setPosition(x, y, z); im.setMatrixAt(i, M); }); im.frustumCulled = false; im.renderOrder = 15; this.root.add(im);
-    const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, vertexShader: 'varying vec2 vQ;varying float vD;void main(){vQ=position.xz;vec4 w=instanceMatrix*vec4(position,1.);vD=length(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'varying vec2 vQ;varying float vD;void main(){float r=length(vQ);gl_FragColor=vec4(' + (this.kind === 'foundry' ? 'vec3(1.,.6,.3)' : 'vec3(.55,.74,1.)') + '*pow(max(0.,1.-r),1.6)*.34*exp(-vD*.006),1.);}' });
+    const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, vertexShader: 'varying vec2 vQ;varying float vD;void main(){vQ=position.xz;vec4 w=instanceMatrix*vec4(position,1.);vD=length(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'varying vec2 vQ;varying float vD;void main(){float r=length(vQ);gl_FragColor=vec4(' + (`vec3(${this.def.cone.map(v => (v * .93).toFixed(3))})`) + '*pow(max(0.,1.-r),1.6)*.34*exp(-vD*.006),1.);}' });
     const ip = new THREE.InstancedMesh(pg, pm, n); this.cones.forEach(([x, y, z, r, h], i) => { M.makeScale(r * 1.3, 1, r * 1.3).setPosition(x, y - h + .05, z); ip.setMatrixAt(i, M); }); ip.frustumCulled = false; ip.renderOrder = 4; this.root.add(ip);
   }
   makeTitans() { // colossal machines striding through the distant haze
@@ -228,6 +253,7 @@ export class World {
     for (const [x, z, h, s] of [[-420, 330, 1.9, 1], [470, -260, -1.2, 1.25]]) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = h; g.scale.setScalar(s); const b = new THREE.Mesh(gb, this.mats.f); g.add(b); const L = [-1, 1].map(q => { const l = new THREE.Mesh(gl, this.mats.f); l.position.set(q * 27, 92, 0); g.add(l); return l; }); this.root.add(g); this.titans.push({ g, b, L, x, z, h, t: rand(9), f: rand(6) }); }
   }
   propTypes(tex) {
+    for (const k of new Set(this.fix.map(p => p.k))) { const t = KINDS[k]; if (t.parts) continue; const K = { m: new Kit(), c: new Kit() }; t.make(K.m, K.c); t.parts = Object.entries(K).filter(([, q]) => q.P.length).map(([q, kit]) => ({ k: q, part: new Part(kit.geo(), PMATS(tex)[q], t.cap || 150, t.shadow ?? true) })); }
     if (World.pt) { this.pt = World.pt; return; }
     const mat = uber(tex.armor, { scale: .22, instanced: true }); this.propMat = mat; const g1 = new Kit(); g1.set('redC').at(0, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.9, 7, 20, .5); for (const x of [-2.4, 0, 2.4]) g1.set('metalD').at(x, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.98, .3, 20, .05); g1.set('yellow').at(1.2, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.95, .7, 20, .03); for (const x of [-2.4, 2.4]) g1.set('frame').at(x, .7, 0).box(.7, 1.5, 3, .1); g1.set('steel').at(0, 4.7, 0).cyl(.4, .7, 10, .08); g1.glow([1, .25, .04], 6).at(3.55, 2.7, 0).cube(.1, .5, 1.6);
     const g2 = new Kit(); for (const [x, z, y] of [[0, 0, 0], [1.35, .2, 0], [.6, 1.2, 0], [.6, .4, 1.9]]) { g2.set(y ? 'yellow' : 'redC').at(x - .6, y + .95, z - .5).cyl(.62, 1.8, 14, .1); g2.set('metalD').at(x - .6, y + .95, z - .5).cyl(.66, .16, 14, .03); }
@@ -235,18 +261,21 @@ export class World {
     this.pt = World.pt = { fuel: { part: new Part(g1.geo(), mat, 40), hp: 90, r: 3, h: 4.6, boom: 11, dmg: 260 }, drum: { part: new Part(g2.geo(), mat, 60), hp: 30, r: 1.4, h: 3, boom: 6, dmg: 130 }, crate: { part: new Part(g3.geo(), mat, 70), hp: 50, r: 1.9, h: 2.8, boom: 0, dmg: 0 } };
   }
   resetProps() {
-    this.ruins?.reset(); this.ocean?.reset(); for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; const r = rng(Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
+    this.ruins?.reset(); this.ocean?.reset(); this.sea?.reset(); this.clearProps(); this.revive(); const r = rng(Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
   }
   // co-op: the partner's barrels stand exactly where the host's do
-  setProps(l) { for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; for (const [id, k, x, z, s] of l) { const t = Object.hasOwn(this.pt, k) && this.pt[k]; if (!t || ![x, z, s].every(Number.isFinite)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(s * 6.28).setPosition(x, 0, z), seed: s }; this.props.push(col.prop); } }
+  clearProps() { for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; }
+  revive(all = true) { for (const p of this.fix) { if (all) { p.alive = true; p.hp = p.t.hp * p.s; p.f = 0; } p.col.on = p.alive; if (p.alive) { this.cols.push(p.col); this.props.push(p); } } }
+  setProps(l) { this.clearProps(); this.revive(false); for (const [id, k, x, z, s] of l) { const t = Object.hasOwn(this.pt, k) && this.pt[k]; if (!t || ![x, z, s].every(Number.isFinite)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(s * 6.28).setPosition(x, 0, z), seed: s }; this.props.push(col.prop); } }
   addProp(k, r = Math.random) { const t = this.pt[k]; for (let q = 0; q < 20; q++) { const x = (r() - .5) * 350, z = (r() - .5) * 350; if (Math.hypot(x, z + 60) < 16 || !this.free(x, z, 5)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id: this.pid = (this.pid || 0) + 1, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(r() * 6.28).setPosition(x, 0, z), seed: r() }; this.props.push(col.prop); return; } }
-  hitProp(p, dmg, far) {
-    if (!p.alive) return; p.hp -= dmg; p.f = 1; if (p.hp > 0) return; p.alive = false; if (!far) G.net?.emit(['pr', p.id]); p.col.on = false; const t = p.t;
+  hitProp(p, dmg, far, dx = 0, dz = 0) {
+    if (!p.alive) return; p.hp -= dmg; p.f = 1; if (p.hp > 0) return; p.alive = false; if (!far) G.net?.emit(['pr', p.id]); p.col.on = false; const t = p.t; if (p.fix) { if (!dx && !dz) { const c = G.player?.pos; if (c) { dx = p.x - c.x; dz = p.z - c.z; } } this.ruins.shatterProp(p, dx, dz); return; }
     if (t.boom) { const y = t.h * .5; setTimeout(() => { G.fx.explode(p.x, y, p.z, t.boom); G.combat.blast(p.x, y, p.z, t.boom * 1.5, t.dmg, { prop: true, far }); }, rand(20, 130)); } else { G.fx.explode(p.x, 1.4, p.z, 2.6); if (Math.random() < .5) G.game.dropSalvage(p.x, 1.5, p.z, 2); } G.game.regrow = (G.game.regrow || 0) + 1;
   }
   update(dt) {
-    this.t += dt; this.ruins.update(dt); this.ocean?.update(dt); if (this.moltenU) { this.moltenU.uT.value = this.t; this.coreL.intensity = 1500 + 350 * Math.sin(this.t * 7) * Math.sin(this.t * 2.3); } else updateVents(this, dt); const P = G.fx.p, c = G.cam.position;
-    for (const p of this.props) if (p.alive) { p.f = Math.max(0, p.f - dt * 9); p.t.part.push(p.m, p.f * .5, 1.2 * (1 - p.hp / p.t.hp), 1, p.seed); }
+    this.t += dt; this.ruins.update(dt); this.ocean?.update(dt); this.sea?.update(dt); this.def.tick?.(this, dt); if (this.moltenU) { this.moltenU.uT.value = this.t; this.coreL.intensity = 1500 + 350 * Math.sin(this.t * 7) * Math.sin(this.t * 2.3); } else if (this.vents.length) updateVents(this, dt); const P = G.fx.p, c = G.cam.position;
+    const e = G.cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, hide = Math.abs(e[9]) < .6;
+    for (const p of this.props) if (p.alive) { p.f = Math.max(0, p.f - dt * 9); if (this.sea) this.sea.float(p); if (p.fix) { if (hide && ((p.x - c.x) * fx + (p.z - c.z) * fz) / fl < -34) continue; for (const q of p.t.parts) q.part.push(p.m, p.f * .35, p.t.mat === 'metal' ? 1.1 * (1 - p.hp / (p.t.hp * p.s)) : 0, 1, p.seed); continue; } p.t.part.push(p.m, p.f * .5, 1.2 * (1 - p.hp / p.t.hp), 1, p.seed); }
     for (const e of this.emit) { e.t -= dt; if (e.t > 0 || e.off) continue; const far = Math.hypot(e.x - c.x, e.z - c.z); e.t = e.r * rand(.7, 1.3) / Math.max(.4, P.mul) * (far > 250 ? 1.5 : 1); const s = e.s;
       switch (e.k) {
         case 'steam': P.add(T.SMOKE, e.x, e.y, e.z, rand(-1, 1), rand(5, 8), rand(-1, 1), rand(1.4, 2.2), s * .3, s * 1.7, .4, .39, .4, .34, .8, 0, 1, rand(-.6, .6)); break;
@@ -259,7 +288,8 @@ export class World {
       } }
     for (const t of this.titans) { t.t += dt * .55; const w = t.t, st = Math.sin(w); t.L[0].rotation.x = st * .3; t.L[1].rotation.x = -st * .3; t.L[0].position.y = 92 + Math.max(0, Math.cos(w)) * 7; t.L[1].position.y = 92 + Math.max(0, -Math.cos(w)) * 7; t.b.position.y = Math.abs(Math.cos(w)) * 5; t.b.rotation.z = st * .03; const ph = (w * 9) % 500 - 250; t.g.position.set(t.x + Math.sin(t.h) * ph, -2, t.z + Math.cos(t.h) * ph);
       t.f -= dt; if (t.f < 0) { t.f = rand(3, 8); const s = t.g.scale.x, a = _p.set((Math.random() < .5 ? 24 : -24), 116, 72).applyMatrix4(t.g.matrixWorld), an = t.h + rand(-.4, .4), b = _q.set(a.x + Math.sin(an) * 900, rand(20, 240), a.z + Math.cos(an) * 900); G.fx.beam(a, b, 5 * s, [9, 1.8, .5], .7); P.add(T.FLARE, a.x, a.y, a.z, 0, 0, 0, .5, 70, 90, 6, 1.6, .5); } }
-    this.boomT -= dt; if (this.boomT < 0) { this.boomT = rand(.35, 2); const a = rand(6.28), d = rand(280, 700), x = Math.cos(a) * d, z = Math.sin(a) * d, s = rand(14, 40), y = rand(4, 60); P.add(T.FLARE, x, y, z, 0, 0, 0, .35, s * 3, s * 4, 5, 2, .6); for (let i = 0; i < 4; i++) P.add(T.FIRE, x + rand(-s, s) * .4, y + rand(0, s) * .5, z + rand(-s, s) * .4, rand(-6, 6), rand(4, 16), rand(-6, 6), rand(1, 1.9), s * .5, s, 1.2, 1, .8, 1, 1); if (Math.random() < .5) { const n = 5 + rand(8) | 0, dx = rand(-1, 1), dz = rand(-1, 1); for (let i = 0; i < n; i++) P.add(T.SPARK, x, y, z, dx * 190, rand(60, 130), dz * 190, 2.2, 1, .8, 7, 2.2, .5, 1, 0, -18, 2.2, 0, i * .09); } if (G.state === 'play' && Math.random() < .5) G.audio.play('boomFar', rand(.12, .35), rand(.7, 1.1), rand(-.8, .8)); }
+    if (!this.def.war) return; this.boomT -= dt; if (this.boomT < 0) { this.boomT = rand(.35, 2); const a = rand(6.28), d = rand(280, 700), x = Math.cos(a) * d, z = Math.sin(a) * d, s = rand(14, 40), y = rand(4, 60); P.add(T.FLARE, x, y, z, 0, 0, 0, .35, s * 3, s * 4, 5, 2, .6); for (let i = 0; i < 4; i++) P.add(T.FIRE, x + rand(-s, s) * .4, y + rand(0, s) * .5, z + rand(-s, s) * .4, rand(-6, 6), rand(4, 16), rand(-6, 6), rand(1, 1.9), s * .5, s, 1.2, 1, .8, 1, 1); if (Math.random() < .5) { const n = 5 + rand(8) | 0, dx = rand(-1, 1), dz = rand(-1, 1); for (let i = 0; i < n; i++) P.add(T.SPARK, x, y, z, dx * 190, rand(60, 130), dz * 190, 2.2, 1, .8, 7, 2.2, .5, 1, 0, -18, 2.2, 0, i * .09); } if (G.state === 'play' && Math.random() < .5) G.audio.play('boomFar', rand(.12, .35), rand(.7, 1.1), rand(-.8, .8)); }
   }
 }
+let PM = null; const PMATS = tex => PM ||= { m: uber(tex.metal, { scale: .1, instanced: true, cover: true }), c: uber(tex.concrete, { scale: .13, instanced: true, cover: true }) };
 const _res = {}, _p = new THREE.Vector3(), _q = new THREE.Vector3();

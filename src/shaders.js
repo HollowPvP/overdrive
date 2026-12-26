@@ -9,7 +9,8 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
 `;
 export const WET = /* glsl */`
-float wetness(vec2 p){float n=vn(p*.035+7.3)*.62+vn(p*.11+3.1)*.28+vn(p*.5)*.1;return smoothstep(.50,.64,n);}
+uniform vec2 uWt;
+float wetness(vec2 p){float n=vn(p*.035+7.3)*.62+vn(p*.11+3.1)*.28+vn(p*.5)*.1;return smoothstep(uWt.x,uWt.y,n);}
 `;
 export const HAZE = /* glsl */`
 #define SUN_VIS uHz[3]
@@ -25,12 +26,11 @@ vec3 haze(vec3 d){
 export const moodUniform = { value: new THREE.Vector4(0, 0, 0, 0) };
 export const hazeUniform = { value: [new THREE.Vector3(.115, .098, .105), new THREE.Vector3(.05, .068, .095), new THREE.Vector3(1, .36, .10), SUN_VIS, new THREE.Vector3(1.15, .72, .45)] };
 export const iceUniform = { value: 0 };
-const V = (...a) => new THREE.Vector3(...a), arr = (...a) => a.map(v => V(...v));
-// Each arena carries its own light, sky and air.
-export const THEMES = {
-  foundry: { name: 'Foundry District', sub: 'Dusk over a burning steelworks', vis: V(-.50, .155, .85).normalize(), key: V(-.50, .62, .72).normalize(), keyC: 0xffb27a, keyI: 5.2, hemi: [0x8fa3c8, 0x4a3426, 1.1], fill: [0x8fb0e8, 1.9], haze: arr([.115, .098, .105], [.05, .068, .095], [1, .36, .10]), smoke: V(1.15, .72, .45), sky: arr([.05, .045, .055], [1.5, .52, .17], [1.6, .55, .16], [1, .52, .2], [.7, .16, .03], [.055, .06, .085]), disc: .99895, aur: 0, ray: V(1, .62, .36), tint: V(1, 1, 1), ice: 0 },
-  shipyard: { name: 'Frozen Shipyard', sub: 'Polar night. Geysers under the ice', vis: V(-.36, .27, .89).normalize(), key: V(-.56, .66, .50).normalize(), keyC: 0xa4c6ff, keyI: 3.5, hemi: [0x7ba0d8, 0x2b3648, 1.05], fill: [0xff9a58, 1.25], haze: arr([.052, .082, .118], [.013, .026, .056], [.20, .36, .62]), smoke: V(.78, .92, 1.15), sky: arr([.014, .022, .04], [.13, .19, .30], [.16, .30, .48], [.75, .90, 1.15], [.35, .16, .05], [.012, .022, .04]), disc: .99968, aur: 1, ray: V(.40, .62, 1), tint: V(.97, 1, 1.06), ice: 1 },
-};
+export const fogUniform = { value: .0042 };                       // air density, shared by every fogged material
+export const wetUniform = { value: new THREE.Vector2(.5, .64) };   // how much of the ground is standing water
+export const coverUniform = { value: new THREE.Vector4(1, 1, 1, 0) }; // what settles on top of things: snow, sand, moss, ash
+// Each arena carries its own light, sky and air (see themes.js).
+export { THEMES } from './themes.js';
 
 // Global height fog with sun in-scatter, shared by every fogged material.
 THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG

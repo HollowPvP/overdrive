@@ -10,7 +10,7 @@ import { THEMES } from './shaders.js';
 import { T } from './particles.js';
 import { FOES } from './foes.js';
 import { breach } from './boss.js';
-const $ = i => document.getElementById(i), VER = 4, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
+const $ = i => document.getElementById(i), VER = 5, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
 const ST = ['move', 'wind', 'fire', 'lunge', 'back', 'stomp', 'main', 'in', 'out'], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3();
 const GREEN = new THREE.Color(.3, 2.3, .55), VIOLET = new THREE.Color(3.4, .75, 4.2), OC = [9, 1.3, .35];
 const GUN = { vulcan: ['bullet', 13, .17, .9, [9, 4.6, 1.2], 'vulcan', .5, .85], plasma: ['plasma', 9, .16, 3, [.5, 2.6, 1.5], 'plasma', .8, 1.7], missile: ['missile', 9, .16, 4.5, [6, 2.6, .7], 'missile', .55, 1.1], rocket: ['rocket', 9, .16, 3, [7, 2.2, .5], 'rocket', .6, 1.6] };
@@ -62,7 +62,9 @@ export class Coop {
   label() { const w = this.ready[0] === 'go', p = this.ready[1] === 'go', n = this.peer?.name || 'your partner'; $('c-go').textContent = w ? 'Waiting for ' + n : p ? `${n} is ready. Deploy` : 'Ready'; $('c-go').disabled = w; $('o-re').innerHTML = this.linked ? '' : 'Redeploy <kbd>R</kbd>'; if (this.linked) $('o-re').textContent = $('c-go').textContent === 'Ready' ? 'Play again' : $('c-go').textContent; $('o-re').disabled = w && this.linked; }
   // both players must say yes before a run starts, or before leaving the upgrade screen
   pledge(k) { if (this.ready[0] === k) return; this.ready[0] = k; this.emit(['rdy', k]); if (k === 'go') G.input.lock(); this.label(); this.check(); }
-  check() { const [a, b] = this.ready; if (a === null || a !== b) return; this.ready = [null, null]; if (a === 'go') { if (this.host) this.launch(); } else if (G.state === 'upgrade' && G.ui.cur === 'cowait') G.ui.resume(); }
+  check() { const [a, b] = this.ready; if (a === null || a !== b) return; this.ready = [null, null]; if (a === 'go') { if (this.host) this.launch(); } else if (G.state === 'upgrade' && G.ui.cur === 'cowait') { if (G.game.wave % 5) G.ui.resume(); else if (this.host) { const id = G.ui.nextMap(); this.emit(['hop', id]); this.flush(); this.hop(id); } } }
+  // both machines travel to the next battlefield; the fight starts once both have arrived
+  async hop(id) { this.loading = true; this.peerIn = false; await G.ui.warp(id); this.loading = false; if (G.state !== 'upgrade') return; G.ui.resume(); if (!this.linked) return; if (this.host) this.emitProps(); this.emit(['in']); }
   launch() { G.ui.travel(); const s = G.settings, o = { arena: s.arena, diff: diff(), wave: G.startWave || 1 }; this.emit(['start', o]); this.flush(); this.begin(o); }
   async begin(o) {
     this.loading = true; this.diff = [0, 1, 2].includes(o.diff) ? o.diff : 1; const a = this.ally, x = this.host ? -8 : 8; G.audio.resume(); G.input.free = false; if (!G.bot) G.input.lock(); if (THEMES[o.arena] && G.world.kind !== o.arena) await G.ui.arena(o.arena); if (!this.linked) { this.loading = false; return; }
@@ -76,7 +78,7 @@ export class Coop {
   lost(bye) {
     if (!this.link) return; const run = G.net, was = this.host, name = this.peer?.name || 'Your partner'; this.drop(); if (!run) { if (['coop', 'over'].includes(G.ui.cur)) { if (G.ui.cur === 'coop') this.view('idle', bye ? name + ' left.' : 'The connection to your partner was lost.'); } return; }
     this.end(); G.ui.coopMenus(); const P = G.player, g = G.game; if (!was) { for (const e of G.enemies.list) { if (e.dying) continue; e.st = 'move'; e.act = null; e.aT = 1; e.wp = null; e.ln = null; e.strikes = e.strikes || []; if (e.type === 'interceptor') { e.wp = e.p.clone(); e.st = 'in'; } } for (const q of G.enemies.queue) q.net = false; g.pending = []; if (g.phase !== 'clear') { g.phase = G.enemies.alive ? 'fight' : 'wait'; g.pt = 2; } g.spT = 0; g.grp = 0; }
-    if (G.state === 'upgrade' && G.ui.cur === 'cowait') G.ui.resume(); if (P.dead && !g.over_) { P.down = false; P.die(); } else if (!g.over_) G.hud.toast(bye ? 'PARTNER LEFT' : 'PARTNER LOST', 'YOU ARE ON YOUR OWN', 'warn');
+    if (G.state === 'upgrade' && G.ui.cur === 'cowait' && !this.loading) G.ui.onward(); if (P.dead && !g.over_) { P.down = false; P.die(); } else if (!g.over_) G.hud.toast(bye ? 'PARTNER LEFT' : 'PARTNER LOST', 'YOU ARE ON YOUR OWN', 'warn');
   }
   emit(m) { if (this.linked) this.out.push(m); }
   flush() {
@@ -106,7 +108,7 @@ export class Coop {
   untap() { for (const [o, k] of this.taps || []) delete o[k]; this.taps = null; }
   spawned(e, o) { this.emit(['sp', e.id, e.type, r2(e.p.x), r2(e.p.y), r2(e.p.z), r2(e.yaw), o.elite || 0, o.tier || 0, Math.round(e.max)]); }
   shot(o, who) { const k = o.k; this.emit(['s', k, r2(o.p), r2(o.v), r2(o.dmg), r2(o.r ?? .2), o.blast ?? 0, o.g ?? 0, r2(o.life ?? 2), o.turn ?? 0, o.acc ?? 0, o.max ?? 0, who === this.ally ? 1 : 0, k === 'orb' && o.c[0] === 9 ? 0 : o.c]); }
-  emitProps() { this.emit(['props', G.world.props.filter(p => p.alive).map(p => [p.id, p.k, r2(p.x), r2(p.z), r2(p.seed)])]); }
+  emitProps() { this.emit(['props', G.world.props.filter(p => p.alive && !p.fix).map(p => [p.id, p.k, r2(p.x), r2(p.z), r2(p.seed)])]); }
   // ---- both: what this pilot does ----
   fired(o) { if (o.w === 'shot' || !own(GUN, o.w)) return; this.emit(['a', o.w, r2(o.p), r2(o.v), o.tgt?.id ?? 0, G.player.odT > 0 ? 1 : 0]); }
   dealt(e, d, o) { const k = e.id + '|' + (o.comp ?? -1), a = this.dmg.get(k); if (a) { a[0] += d; if ((o.knock || 0) > a[1]) { a[1] = o.knock; a[2] = o.dx || 0; a[3] = o.dy || 0; a[4] = o.dz || 0; } a[5] = a[5] || (o.crit ? 1 : 0); if (o.cut) { a[6] = o.cut.x; a[7] = o.cut.y; a[8] = o.cut.z; } if (o.burnt) a[9] = 1; } else this.dmg.set(k, [d, o.knock || 0, o.dx || 0, o.dy || 0, o.dz || 0, o.crit ? 1 : 0, o.cut?.x || 0, o.cut?.y || 0, o.cut?.z || 0, o.burnt ? 1 : 0]); }
@@ -144,6 +146,8 @@ const ON = {
   rdy(c, m) { c.ready[1] = m[1]; c.label(); if (m[1] !== 'go' && G.ui.cur === 'upgrade') G.hud.tick(c.peer.name + ' is ready', 1); c.check(); },
   start: guestOnly((c, m) => { c.ready = [null, null]; c.eseq = -1; c.ally.seq = -1; c.begin(m[1] || {}); }),
   in(c) { c.peerIn = true; },
+  hop: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.state === 'upgrade') c.hop(m[1]); }),
+  br(c, m) { const s = G.world.structs.find(s => s.id === m[1]); if (s?.small) G.world.ruins.burst(s, { x: clamp(num(m[2]), -1, 1), z: clamp(num(m[3]), -1, 1) }, true); },
   // host to guest
   f: guestOnly((c, m) => { const [, id, ...a] = m; if (!own(FXT, id)) return; const [o, k] = FXT[id](); if (id === 'sk') a[0] = V(a[0]).clone(); if ((id === 'at' || id === 'pl' || id === 'lo') && typeof a[0] !== 'string') return; o[k](...a); }),
   sp: guestOnly((c, m) => { const [, id, ty, x, y, z, yaw, elite, tier, max] = m; if (!own(FOES, ty) || foe(id)) return; const e = G.enemies.spawn(ty, num(x), num(z), { y: num(y), elite: ['SHIELDED', 'OVERCLOCKED', 'VOLATILE'].includes(elite) ? elite : undefined, tier: num(tier) || undefined }); e.id = id; const k = num(max) / e.max || 1; e.max = e.hp = num(max) || e.max; if (e.shM) e.sh = e.shM = e.max * .6; if (e.comps) for (const q of e.comps) q.hp = q.max = q.max * k; e.p.set(num(x), num(y), num(z)); e.tp = e.p.clone(); e.yaw = e.ty = num(yaw); e.age = -1; e.tgt = c.ally; e.pitch = e.pitch || 0; if (e.F.fly && !e.boss) G.fx.plasmaBurst(e.p.x, e.p.y, e.p.z, 2.4, 1.6, .5, .3); }),

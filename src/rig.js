@@ -9,6 +9,7 @@ export class Part {
     m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.count = 0; this.cap = cap; this.n = 0; geo.computeBoundingSphere(); this.r = geo.boundingSphere.radius; G.scene.add(m); parts.push(this);
   }
   push(mx, flash = 0, heat = 0, glow = 1, seed = 0) { const n = this.n; if (n >= this.cap) return; mx.toArray(this.mesh.instanceMatrix.array, n * 16); const a = this.fx.array; a[n * 4] = flash; a[n * 4 + 1] = heat; a[n * 4 + 2] = glow; a[n * 4 + 3] = seed; this.n++; }
+  dispose() { const i = parts.indexOf(this); if (i >= 0) parts.splice(i, 1); G.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.dispose(); }
   static begin() { for (const p of parts) p.n = 0; }
   static end() {
     for (const p of parts) {
@@ -41,7 +42,7 @@ export class Debris {
   update(dt) {
     for (let i = this.a.length - 1; i >= 0; i--) {
       const d = this.a[i]; d.t += dt; if (d.t > d.life) { this.a.splice(i, 1); continue; }
-      d.vy -= 46 * dt; d.p.x += d.vx * dt; d.p.y += d.vy * dt; d.p.z += d.vz * dt; const g = G.world.groundAt(d.p.x, d.p.z, d.p.y + 1.5) + d.r;
+      d.vy -= 46 * dt; d.p.x += d.vx * dt; d.p.y += d.vy * dt; d.p.z += d.vz * dt; if (d.sunk) { d.vy = Math.max(d.vy + 46 * dt, -4) ; d.vy = -4; d.vx *= .94; d.vz *= .94; } const g = d.sunk ? -99 : G.world.groundAt(d.p.x, d.p.z, d.p.y + 1.5) + d.r; if (G.world.sea && d.p.y < g) { d.sunk = true; d.smoke = false; d.life = Math.min(d.life, d.t + 2.5); G.world.sea.splash(d.p.x, d.p.z, .6 + d.r * .7); }
       if (d.p.y < g) { d.p.y = g; if (d.vy < -8) { d.vy *= -.32; if (Math.random() < .5) G.fx.sparks(d.p.x, d.p.y - d.r, d.p.z, 0, 1, 0, 4, 12); } else d.vy = 0; const f = Math.exp(-5 * dt); d.vx *= f; d.vz *= f; d.w *= Math.exp(-6 * dt); }
       if (d.w > .05) { _dq.setFromAxisAngle(d.ax, d.w * dt); d.q.premultiply(_dq); }
       if (d.smoke && d.t < 1.6) { d.st -= dt; if (d.st < 0) { d.st = .05; G.fx.trail(d.p.x, d.p.y, d.p.z, d.r * 1.2, true); } }

@@ -1,7 +1,7 @@
 // Frozen Shipyard: a dreadnought abandoned on its slipway, polar night, and pressure vents under the ice.
 import { G, rand } from './ctx.js';
 import { T } from './particles.js';
-import { ARENA } from './world.js';
+import { ARENA } from './mapkit.js';
 const TAU = Math.PI * 2, PI = Math.PI, SOD = [1, .56, .2], COLD = [.55, .82, 1], RED = [1, .08, .03];
 export function buildShipyard(W) { dreadnought(W); yard(W); perimeter(W); horizon(W); }
 

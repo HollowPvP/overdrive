@@ -52,6 +52,7 @@ export class Ocean {
     const mi = uber(tex.concrete, { scale: .11, instanced: true }), mm = uber(tex.metal, { scale: .062, instanced: true }); this.parts = [new Part(ig, mi, 110), new Part(boat.geo(), mm, 6), new Part(box.geo(), mm, 16), new Part(buoy.geo(), mm, 10)]; this.fl = []; const put = (k, x, L, s = 1) => this.fl.push({ k, x, L, s, ry: R() * 6.28, sd: R(), y: LEVEL, rx: 0, rz: 0, vy: 0 });
     for (let i = 0; i < 96; i++) { const L = 8 + R() ** 1.6 * 330; put(0, (R() - .5) * (300 + L), L, .5 + R() * 1.5); } for (const [x, L] of [[-96, 88], [40, 118], [132, 72], [-30, 210], [92, 250], [-150, 190]]) put(1, x, L, .8 + R() * .5); for (let i = 0; i < 14; i++) put(2, (R() - .5) * 300, 16 + R() * 150); for (let i = 0; i < 9; i++) put(3, -160 + i * 40, 26 + R() * 26);
   }
+  dispose() { for (const p of this.parts) p.dispose(); }
   reset() { this.t = 1e3; this.bed.visible = false; }
   split(x, ang, k = 1) { if (this.t < 7) return false; this.x = x; this.a = clamp(ang, -1.05, 1.05); this.k = k; this.t = 0; this.wash = false; this.m.uniforms.uX.value = x; this.m.uniforms.uAng.value = this.a; this.m.uniforms.uW0.value = 32 * k; this.m.uniforms.uH0.value = 46 * k; G.audio.play('seaPart', 1.25); G.hud?.tick('THE SEA IS OPEN', 2); G.gfx.shock(_a.set(x, 2, EDGE), 120, .06, .7); G.fx.addShake(.5); return true; }
   // the vertex shader's surface, coarsely, for things that float; q is the undisturbed distance from the cut

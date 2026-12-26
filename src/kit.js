@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { rng } from './ctx.js';
 
 export const PAL = {
-  bone:   [[.80, .77, .70], .40, .08],
-  bone2:  [[.56, .54, .50], .44, .12],
+  bone:   [[.80, .77, .70], .40, -1],
+  bone2:  [[.56, .54, .50], .44, -1],
   orange: [[.86, .19, .025], .4, .15],
   black:  [[.035, .037, .042], .42, .55],
   frame:  [[.10, .105, .115], .4, .85],
@@ -27,12 +27,50 @@ export const PAL = {
   teal:   [[.045, .17, .18], .5, .25],
   ice:    [[.34, .52, .62], .16, 0],
   snow:   [[.60, .67, .76], .88, 0],
-  rock:   [[.10, .12, .15], .9, 0],
+  rock:   [[.10, .12, .15], .9, -1],
+  sand:   [[.50, .36, .21], .92, -1],
+  stone:  [[.42, .31, .19], .86, -1],
+  stoneD: [[.25, .18, .11], .88, -1],
+  gold:   [[.80, .50, .12], .26, .95],
+  lapis:  [[.03, .10, .30], .35, .1],
+  leaf:   [[.055, .15, .03], .7, -1],
+  leaf2:  [[.12, .23, .045], .7, -1],
+  bark:   [[.14, .09, .055], .92, -1],
+  moss:   [[.10, .14, .06], .95, -1],
+  ruinG:  [[.21, .215, .17], .9, -1],
+  basalt: [[.055, .052, .055], .72, -1],
+  obsid:  [[.018, .016, .022], .12, -2],
+  crysB:  [[.12, .42, .75], .10, -2],
+  crysP:  [[.45, .13, .70], .10, -2],
+  cave:   [[.075, .085, .12], .85, -1],
+  white:  [[.72, .73, .75], .42, .05],
+  greyP:  [[.30, .32, .35], .45, .3],
+  solar:  [[.02, .035, .12], .14, .6],
+  foil:   [[.78, .52, .16], .30, .9],
+  salt:   [[.72, .70, .68], .72, -1],
+  red:    [[.55, .045, .025], .5, .02],
+  pink:   [[.80, .33, .43], .8, -1],
+  pink2:  [[.92, .60, .66], .8, -1],
+  paper:  [[.78, .70, .56], .8, 0],
+  wood:   [[.24, .13, .065], .72, -1],
+  woodD:  [[.10, .055, .032], .75, -1],
+  roofT:  [[.06, .085, .10], .5, .1],
+  gothic: [[.17, .165, .185], .82, -1],
+  gothD:  [[.085, .082, .098], .85, -1],
+  iron:   [[.045, .045, .052], .45, .8],
+  mesa:   [[.44, .17, .075], .92, -1],
+  mesa2:  [[.56, .27, .13], .92, -1],
+  mesaD:  [[.27, .095, .05], .93, -1],
+  cream:  [[.78, .66, .46], .6, .02],
+  purple: [[.22, .05, .38], .5, .05],
+  mint:   [[.10, .46, .38], .5, .05],
+  asph:   [[.05, .052, .06], .75, 0],
   redC:   [[.33, .05, .03], .55, .2],
   blueC:  [[.05, .10, .2], .55, .2],
 };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _t = new THREE.Matrix4();
 
+const ICO = [0, 2, 3, 5].map(d => new THREE.IcosahedronGeometry(1, d));
 export class Kit {
   constructor() {
     this.P = []; this.N = []; this.U = []; this.C = []; this.M = []; this.S = [];
@@ -119,12 +157,30 @@ export class Kit {
   // open nozzle / barrel: outer wall, lip, inner wall
   nozzle(r0, r1, h, th = .08, seg = 16) { const y = h / 2; return this.lathe([[0, -y], [r0, -y], [r1, y], [r1 - th, y, 1], [r0 * .7, -y * .4], [0, -y * .4]], seg); }
   ring(r, th, h, seg = 20) { const y = h / 2; return this.lathe([[r - th, -y], [r, -y, 1], [r, y], [r - th, y, 1], [r - th, -y]], seg); }
+  // (points are in the current frame: any earlier at() is dropped)
   tube(pts, r, seg = 7, sub = 5) {
+    this.m.copy(this.base);
     this.S.push(this.P.length / 3);
     const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .35); const n = (pts.length - 1) * sub, fr = cv.computeFrenetFrames(n), R = [];
     for (let i = 0; i <= n; i++) { const p = cv.getPointAt(i / n), N = fr.normals[i], B = fr.binormals[i], row = []; for (let s = 0; s <= seg; s++) { const a = s / seg * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), d = [N.x * c + B.x * q, N.y * c + B.y * q, N.z * c + B.z * q]; row.push([[p.x + d[0] * r, p.y + d[1] * r, p.z + d[2] * r], d]); } R.push(row); }
     for (let i = 0; i < n; i++) for (let s = 0; s < seg; s++) { const a = R[i][s], b = R[i][s + 1], c = R[i + 1][s + 1], d = R[i + 1][s]; this._quad(a[0], b[0], c[0], d[0], 0, a[1], b[1], c[1], d[1]); }
     return this;
+  }
+  // boulder: a sphere split along a dozen random cleavage planes, then weathered
+  rock(r, sd = 1, sy = .75, det = 1) {
+    this.S.push(this.P.length / 3); const p = ICO[det].attributes.position, R = rng((Math.abs(sd) * 7919 | 0) + 11), L = [], h = (x, y, z) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return q - Math.floor(q); }, o = R() * 9; for (let i = 0; i < 13; i++) { const u = R() * 2 - 1, a = R() * 6.283, c = Math.sqrt(1 - u * u); L.push([c * Math.cos(a), u, c * Math.sin(a), .64 + R() * .28]); }
+    const f = i => { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let k = 1.06; for (const l of L) { const d = x * l[0] + y * l[1] + z * l[2]; if (d > .3) k = Math.min(k, l[3] / d); } k = r * (k * (1 + .05 * Math.sin(x * 5 + o) * Math.sin(y * 6 + o * 2) + .04 * Math.sin(z * 9 + x * 4 + o)) + .05 * h(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50))); return [x * k, y * k * sy, z * k]; };
+    for (let i = 0; i < p.count; i += 3) this._tri(f(i), f(i + 1), f(i + 2), 0); return this;
+  }
+  // cut gem: faceted prism with pointed ends, standing on y = 0
+  gem(r, h, seg = 6, tip = .28, lean = 0) { this.S.push(this.P.length / 3); const R = [[0, -.4], [r * .8, 0], [r, h * (1 - tip) * .55], [r * .82, h * (1 - tip)], [0, h]], q = (i, s) => { const a = s / seg * Math.PI * 2, [e, y] = R[i]; return [Math.cos(a) * e + lean * y, y, Math.sin(a) * e]; }; for (let i = 0; i < 4; i++) for (let s = 0; s < seg; s++) this._quad(q(i, s), q(i + 1, s), q(i + 1, s + 1), q(i, s + 1), i === 2 ? .5 : 0); return this; }
+  // foliage: loose leaves over an ellipsoid, shaded as one soft mass
+  leaves(n, rx, ry, rz, size, sd = 1) {
+    const R = rng(sd * 977 + 13); n = Math.round(n * 1.7); for (let i = 0; i < n; i++) {
+      this.S.push(this.P.length / 3); const u = R() * 2 - 1, a = R() * 6.283, c = Math.sqrt(1 - u * u), N = [c * Math.cos(a), u, c * Math.sin(a)], k = .7 + .36 * R(), o = [N[0] * rx * k, N[1] * ry * k, N[2] * rz * k], s = size * .62 * (.6 + R() * .8), t = R() * 6.283;
+      let e1 = Math.abs(N[1]) > .9 ? [1, 0, 0] : [-N[2], 0, N[0]]; const l = Math.hypot(...e1); e1 = e1.map(v => v / l); const e2 = [N[1] * e1[2] - N[2] * e1[1], N[2] * e1[0] - N[0] * e1[2], N[0] * e1[1] - N[1] * e1[0]], A = e1.map((v, q) => v * Math.cos(t) + e2[q] * Math.sin(t) + N[q] * (R() - .5) * .9), B = e1.map((v, q) => -v * Math.sin(t) + e2[q] * Math.cos(t) + N[q] * (R() - .5) * .9), P = (x, y, z) => [0, 1, 2].map(q => o[q] + A[q] * x * s + B[q] * y * s + N[q] * z * s);
+      const v = [P(-1, 0, 0), P(0, -.42, .16), P(1, 0, 0), P(0, .42, .16)], n1 = [N[0] * .8, N[1] * .8 + .35, N[2] * .8], cc = this.c, j = .75 + R() * .5; this.c = cc.map(q => q * j); this._quad(v[0], v[1], v[2], v[3], 0, n1, n1, n1, n1); this._quad(v[3], v[2], v[1], v[0], 0, n1, n1, n1, n1); this.c = cc;
+    } return this;
   }
   // straight bar between two points
   bar(a, b, w, round = false, seg = 8) {
