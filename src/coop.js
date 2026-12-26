@@ -57,16 +57,16 @@ export class Coop {
   hello() { const s = G.settings; this.emit(['hi', VER, s.callsign || '', s.frame, s.paint, FRAMES[s.frame].arms, FRAMES[s.frame].pods, s.arena, diff()]); this.flush(); }
   room() {
     const a = this.peer, s = G.settings, box = $('c-pilots'); this.view('room'); box.textContent = ''; for (const [n, f] of [[(s.callsign || 'You') + (s.callsign ? ' (you)' : ''), s.frame], [a.name, a.frame]]) { const d = document.createElement('div'), x = document.createElement('span'), b = document.createElement('b'); x.textContent = n; b.textContent = FRAMES[f].name; d.append(x, b); box.append(d); }
-    const z = this.host ? s.arena : a.arena, d = this.host ? diff() : a.diff; $('c-info').textContent = `${THEMES[z].name}, ${['Recruit', 'Standard', 'Nightmare'][d] || 'Standard'}. ${this.host ? 'Your zone and difficulty are used.' : 'The host picks the zone and difficulty.'}`; this.ready = [null, null]; this.label();
+    const d = this.host ? diff() : a.diff; $('c-info').textContent = `${['Recruit', 'Standard', 'Nightmare'][d] || 'Standard'} difficulty. ${this.host ? 'Your setting is used.' : 'The host picks this.'}`; this.ready = [null, null]; this.label();
   }
   label() { const w = this.ready[0] === 'go', p = this.ready[1] === 'go', n = this.peer?.name || 'your partner'; $('c-go').textContent = w ? 'Waiting for ' + n : p ? `${n} is ready. Deploy` : 'Ready'; $('c-go').disabled = w; $('o-re').innerHTML = this.linked ? '' : 'Redeploy <kbd>R</kbd>'; if (this.linked) $('o-re').textContent = $('c-go').textContent === 'Ready' ? 'Play again' : $('c-go').textContent; $('o-re').disabled = w && this.linked; }
   // both players must say yes before a run starts, or before leaving the upgrade screen
   pledge(k) { if (this.ready[0] === k) return; this.ready[0] = k; this.emit(['rdy', k]); if (k === 'go') G.input.lock(); this.label(); this.check(); }
   check() { const [a, b] = this.ready; if (a === null || a !== b) return; this.ready = [null, null]; if (a === 'go') { if (this.host) this.launch(); } else if (G.state === 'upgrade' && G.ui.cur === 'cowait') G.ui.resume(); }
-  launch() { const s = G.settings, o = { arena: s.arena, diff: diff(), wave: G.startWave || 1 }; this.emit(['start', o]); this.flush(); this.begin(o); }
+  launch() { G.ui.travel(); const s = G.settings, o = { arena: s.arena, diff: diff(), wave: G.startWave || 1 }; this.emit(['start', o]); this.flush(); this.begin(o); }
   async begin(o) {
     this.loading = true; this.diff = [0, 1, 2].includes(o.diff) ? o.diff : 1; const a = this.ally, x = this.host ? -8 : 8; G.audio.resume(); G.input.free = false; if (!G.bot) G.input.lock(); if (THEMES[o.arena] && G.world.kind !== o.arena) await G.ui.arena(o.arena); if (!this.linked) { this.loading = false; return; }
-    G.net = this; this.x = x; this.peerIn = false; this.rv = 0; this.wipe = 0; this.dmg.clear(); this.pulls.clear(); this.left = 0; a.reset(-x); a.mech.setPaint(this.peer.paint); a.mech.setFrame(this.peer.frame); a.mech.setWeapons([...a.arms], [...a.pods]); if (this.host) this.tap(); G.ui.launch(null, clamp(num(o.wave) | 0, 1, 99)); if (this.host) this.emitProps(); this.loading = false; this.emit(['in']);
+    G.net = this; this.x = x; this.peerIn = false; this.rv = 0; this.wipe = 0; this.dmg.clear(); this.pulls.clear(); this.left = 0; a.reset(-x); a.mech.setPaint(this.peer.paint); a.mech.setFrame(this.peer.frame); a.mech.setWeapons([...a.arms], [...a.pods]); if (this.host) this.tap(); G.ui.launch(clamp(num(o.wave) | 0, 1, 99)); if (this.host) this.emitProps(); this.loading = false; this.emit(['in']);
   }
   // ---- link lifetime ----
   drop() { const l = this.link; this.link = null; if (l) { l.ondown = null; l.close(); } this.out = []; this.inq = []; this.ready = [null, null]; this.label(); }

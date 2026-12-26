@@ -235,7 +235,7 @@ export class World {
     this.pt = World.pt = { fuel: { part: new Part(g1.geo(), mat, 40), hp: 90, r: 3, h: 4.6, boom: 11, dmg: 260 }, drum: { part: new Part(g2.geo(), mat, 60), hp: 30, r: 1.4, h: 3, boom: 6, dmg: 130 }, crate: { part: new Part(g3.geo(), mat, 70), hp: 50, r: 1.9, h: 2.8, boom: 0, dmg: 0 } };
   }
   resetProps() {
-    this.ruins?.reset(); this.ocean?.reset(); for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; const r = rng(G.game?.daily ? G.game.daily.seed + 5 : Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
+    this.ruins?.reset(); this.ocean?.reset(); for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; const r = rng(Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
   }
   // co-op: the partner's barrels stand exactly where the host's do
   setProps(l) { for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; for (const [id, k, x, z, s] of l) { const t = Object.hasOwn(this.pt, k) && this.pt[k]; if (!t || ![x, z, s].every(Number.isFinite)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(s * 6.28).setPosition(x, 0, z), seed: s }; this.props.push(col.prop); } }

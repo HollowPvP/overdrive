@@ -16,9 +16,9 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 
 - Damage charges the ultimate. Using it also starts Overdrive: eight seconds of extra speed, damage and fire rate.
 - Upgrades between waves, including some that only fit one mech and weapons that fire themselves. Paint jobs are earned; Records lists what each one needs.
-- Two zones: the Foundry District and the Frozen Shipyard, where vents under the ice throw anything standing on them.
+- Two battlefields, which take turns from one run to the next: the Foundry District and the Frozen Shipyard, where vents under the ice throw anything standing on them.
 - Bosses every fifth wave: Moloch on 5, 15, 25 and Vesper on 10, 20, 30.
-- A daily challenge with the same waves, mech and upgrade offers for everyone that UTC day, and a score card to paste into a chat.
+- A score card to paste into a chat.
 - Photo mode, from the pause menu.
 
 Progress is stored in the player's own browser. There is no game server.
@@ -73,7 +73,7 @@ Settings has Low, Medium, High and Ultra, a resolution scale, and dynamic resolu
 
 ## Leaderboard
 
-Scores live in a free Firebase project (Cloud Firestore, Spark plan). The project id is in `src/board.js`; set it to an empty string to switch the leaderboard off. `firestore.rules` decides what can be written, and is published in the Firebase console under Firestore, Rules. Players can add scores but never edit or delete them. To remove an entry, open Firestore, Data, `boards/all/scores` (or `boards/d<number>/scores` for a daily) and delete the document.
+Scores live in a free Firebase project (Cloud Firestore, Spark plan). The project id is in `src/board.js`; set it to an empty string to switch the leaderboard off. `firestore.rules` decides what can be written, and is published in the Firebase console under Firestore, Rules. Players can add scores but never edit or delete them. To remove an entry, open Firestore, Data, `boards/all/scores` and delete the document.
 
 ## Co-op
 

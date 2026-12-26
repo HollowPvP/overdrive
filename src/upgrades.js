@@ -61,9 +61,8 @@ export const UPG = [
   ['quake', 'Aftershock', 'SIGNATURE', 1, 2, 'Your slam is followed by a second, wider one.', S => S.quake++, ['slam', 'sec'], ['bastion']],
   ['bulw', 'Bulwark', 'SIGNATURE', 1, 2, 'Your slam restores 45 armor for each machine it hits.', S => S.bulwark++, ['slam', 'armor'], ['bastion']],
 ].map(a => ({ id: a[0], name: a[1], cat: a[2], rar: a[3], max: a[4], text: a[5], fx: a[6], syn: a[7], fits: a[8] }));
-export function roll(owned, wave, n = 3, R = null, mech = 'vanguard') {
+export function roll(owned, wave, n = 3, mech = 'vanguard') {
   const fit = UPG.filter(u => !u.fits || u.fits.includes(mech));
   const out = [], luck = Math.min(1, wave / 18); const wt = [1 - luck * .5, .62 + luck * .35, .2 + luck * .4, .05 + luck * .16];
-  if (R) return fit.map(u => [u, R() ** (1 / wt[u.rar])]).sort((a, b) => b[1] - a[1]).map(a => a[0]).filter(u => (owned[u.id] || 0) < u.max).slice(0, n); // daily: the same offer for everyone, whatever they own
   while (out.length < n) { const pool = fit.filter(u => (owned[u.id] || 0) < u.max && !out.includes(u)); if (!pool.length) break; const ws = pool.map(u => wt[u.rar] * (u.cat === 'SIGNATURE' ? 1.7 : 1) * (u.syn.some(s => owned[s]) ? 1.9 : 1)); let r = Math.random() * ws.reduce((a, b) => a + b, 0), i = 0; while ((r -= ws[i]) > 0 && i < pool.length - 1) i++; out.push(pool[i]); } return out;
 }
