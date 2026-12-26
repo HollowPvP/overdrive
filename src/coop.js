@@ -254,6 +254,7 @@ const ON = {
   res: guestOnly(c => { c.clearReady(); if (G.state === 'upgrade') G.ui.resume(); }),
   start: guestOnly((c, m) => { c.clearReady(); c.eseq = -1; for (const a of c.allies) a.seq = -1; c.begin(m[1] || {}); }),
   in(c, m, A) { A.in = true; },
+  cain: guestOnly((c, m) => { if (m[1] === 'half') G.story.cain({ n0: num(m[2]) }, 'half'); }),
   sun: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.game.endless) G.sunder.start(m[1], num(m[2])); }),
   hop: guestOnly((c, m) => { if (own(THEMES, m[1]) && G.state === 'upgrade') { c.clearReady(); c.hop(m[1], num(m[2])); } }),
   br(c, m) { const s = G.world.structs.find(s => s.id === m[1]); if (s?.small) G.world.ruins.burst(s, { x: clamp(num(m[2]), -1, 1), z: clamp(num(m[3]), -1, 1) }, true); },
