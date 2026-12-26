@@ -4,20 +4,21 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 
 **Players** need desktop Chrome, Edge or Opera GX, and a keyboard and mouse or a controller. They open the link and click Deploy.
 
-- Five mechs, each with its own body, starting weapons, strengths, weaknesses and special move:
+- Five mechs. Each has two attacks and an ultimate:
 
-| Mech | Class | Special | Good at | Bad at |
+| Mech | Class | Primary | Secondary | Ultimate |
 | --- | --- | --- | --- | --- |
-| Vanguard | Commander | GODFALL | Escort drone, recharging shield | No range bonus, reactor charges slower |
-| Ronin | Blademaster | VOID CLEAVER | Blades +50% and they repair the hull | Everything else deals 45% less |
-| Longbow | Artillery | STARBREAKER | Up to +50% damage far away, bigger blasts | Up to -35% up close, slow, thin armor |
-| Lynx | Skirmisher | PHANTOM ARRAY | Speed, two air dashes, critical hits | Least hull and armor |
-| Bastion | Juggernaut | WORLD ENDER | Most hull and armor, heavy slams | Slowest, poor in the air |
+| Vanguard | Commander | Twin vulcans | Homing missiles | GODFALL |
+| Ronin | Blademaster | Twin blades | Grapple | VOID CLEAVER |
+| Longbow | Artillery | Plasma cannon | Railgun scope | STARBREAKER |
+| Lynx | Skirmisher | Twin shotguns | Rocket burst | PHANTOM ARRAY |
+| Bastion | Juggernaut | Siege vulcans | Ground slam | WORLD ENDER |
 
-- Six arm weapons, three shoulder weapons, nine paint jobs. Any mech can carry any of them, and each remembers its own setup. Some are earned; Records lists what each one needs.
+- Damage charges the ultimate. Using it also starts Overdrive: eight seconds of extra speed, damage and fire rate.
+- Upgrades between waves, including some that only fit one mech and weapons that fire themselves. Paint jobs are earned; Records lists what each one needs.
 - Two zones: the Foundry District and the Frozen Shipyard, where vents under the ice throw anything standing on them.
 - Bosses every fifth wave: Moloch on 5, 15, 25 and Vesper on 10, 20, 30.
-- A daily challenge with the same waves, loadout and upgrade offers for everyone that UTC day, and a score card to paste into a chat.
+- A daily challenge with the same waves, mech and upgrade offers for everyone that UTC day, and a score card to paste into a chat.
 - Photo mode, from the pause menu.
 
 Progress is stored in the player's own browser. There is no game server.
@@ -28,18 +29,12 @@ Progress is stored in the player's own browser. There is no game server.
 | --- | --- | --- |
 | WASD | Left stick | Move |
 | Mouse | Right stick | Aim |
+| Left mouse | RT | Primary attack |
+| Right mouse | LT | Secondary attack. Longbow: hold to zoom, then left click fires the railgun |
+| Space | A | Jump, hold to fly |
 | Shift | LB | Dash (ground or air), hold to boost |
-| Space | A | Jump, hold for jump jets |
-| C | B | Slam, while airborne |
-| Left / right mouse | RT / LT | Right arm / left arm weapon |
-| Q / E | X / Y | Left / right shoulder weapon (hold missiles to build locks, release to fire) |
-| 1 to 6, or wheel | D-pad right | Swap right arm weapon |
-| X | D-pad left | Swap left arm weapon |
-| R | D-pad down | Reload |
-| F | R3 | Overdrive, when the reactor is full |
-| V | RB | Your mech's special move |
-| B | D-pad up | Ronin only: bring the VOID CLEAVER straight down |
-| Esc or P | Start | Pause |
+| R | RB | Ultimate, when it is charged |
+| Esc | Start | Pause |
 
 ## Put it online
 

@@ -11,10 +11,9 @@ import { uber } from './materials.js';
 import { FRAMES } from './mech.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _c = V(), _d = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V(), UP = V(0, 1, 0), Z = V(0, 0, 1), PI = Math.PI;
 export const SUPERS = { // each belongs to one mech (FRAMES[...].sp)
-  cleave: { name: 'VOID CLEAVER', short: 'VOID CLEAVER', cd: 14, how: 'Swing it at a tower' }, cleft: { share: 'cleave', name: 'VOID CLEAVER' }, star: { name: 'STARBREAKER', short: 'STARBREAKER', cd: 26, how: 'Steer the beam while it burns' },
-  god: { name: 'GODFALL', short: 'GODFALL', cd: 24, how: 'It lands where you aim' }, phantom: { name: 'PHANTOM ARRAY', short: 'PHANTOM ARRAY', cd: 22, how: 'The blades hunt on their own' }, world: { name: 'WORLD ENDER', short: 'WORLD ENDER', cd: 28, how: 'Use it when you are surrounded' },
+  cleave: { name: 'VOID CLEAVER', short: 'VOID CLEAVER', how: 'Swing it at a tower, or press it in the air to bring it straight down' }, cleft: { name: 'VOID CLEAVER' }, star: { name: 'STARBREAKER', short: 'STARBREAKER', how: 'Steer the beam while it burns' },
+  god: { name: 'GODFALL', short: 'GODFALL', how: 'It lands where you aim' }, phantom: { name: 'PHANTOM ARRAY', short: 'PHANTOM ARRAY', how: 'The blades hunt on their own' }, world: { name: 'WORLD ENDER', short: 'WORLD ENDER', how: 'Use it when you are surrounded' },
 };
-export const SLOTS = ['cleave', 'star', 'god', 'phantom', 'world'];
 const kf = (t, k) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) { const u = (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]); return lerp(k[i - 1][1], k[i][1], u * u * (3 - 2 * u)); } return k[k.length - 1][1]; };
 const PRE = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }, ADD = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
 const mesh = (g, m, o = 20) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.renderOrder = o; x.visible = false; G.scene.add(x); return x; };
@@ -30,7 +29,7 @@ const BLADE_F = `${NOISE}vec4 blade(vec2 e,float t,vec3 c,float fill,float pw,fl
 
 export class Supers {
   constructor(tex) {
-    this.cd = Object.fromEntries(SLOTS.map(k => [k, 0])); this.runs = []; this.slashes = []; this.cam = { dist: 0, up: 0, side: 0, fov: 0 }; this.dark = 0; this.later = []; this.flip = 1;
+    this.runs = []; this.slashes = []; this.cam = { dist: 0, up: 0, side: 0, fov: 0 }; this.dark = 0; this.later = []; this.flip = 1;
     const sg = slashGeo(), sm = () => new THREE.ShaderMaterial({ ...PRE, uniforms: { uT: { value: 0 }, uW: { value: 1 }, uH: { value: 1 }, uL: { value: 1 }, uA: { value: 1 }, uE: { value: 0 }, uX: { value: 1 }, uSd: { value: 0 }, uC: { value: V(2.4, .5, 6) }, ...fogU() },
       vertexShader: `uniform float uW,uH,uL,uT,uSd;varying vec3 vP;varying float vK;${FOG_V}${NOISE}void main(){float u=position.x,v=position.y,t=1.-u*u,a=u*1.2;vP=position;vK=position.z;float n=vn(vec2(u*9.+uSd,uT*5.))-.5;vec3 e=vec3(sin(a)/.932*uW,0.,(cos(a)-1.)*uW*.72);vec3 q;if(position.z<.5)q=e+vec3(-u*v*uL*.25,sin(v*3.)*uH*.05,-v*uL*pow(t,.75)*(1.+n*.5));else q=e+vec3(0.,v*uH*pow(max(t,0.),.62)*(1.+n*.45),-v*v*uH*.75*pow(max(t,0.),.6));vec4 w=modelMatrix*vec4(q,1.);vFogV=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `uniform float uT,uA,uE,uSd,uX;uniform vec3 uC;varying vec3 vP;varying float vK;${NOISE}${FOG_F}void main(){float u=vP.x,e=abs(vP.y),t=max(0.,1.-u*u);float n=vn(vec2(u*16.+uSd,e*2.2+uT*4.)),n2=vn(vec2(u*46.-uSd,e*1.6+uT*9.)),n3=vn(vec2(u*7.,e*5.+uT*3.));float k=vK<.5?1.:1.;
@@ -50,13 +49,12 @@ export class Supers {
     this.lance = mesh(bg, bm(), 21); this.lance.material.uniforms.uC.value.set(6, 1.9, .35);
     const k = new Kit(); k.set('frame').at(0, 0, -.2).box(1.5, 1.1, 2.2, .18); k.set('orange').at(0, .62, -.1).box(.8, .2, 1.6, .08); for (const s of [-1, 1]) { k.set('steel').at(s * 1.15, 0, .7, 0, -s * .28, 0).box(.42, .55, 3, .1, { tz: .5 }); k.set('black').at(s * 1.5, 0, 1.8, 0, -s * .5, 0).box(.3, .4, 1.5, .06, { tz: .3 }); k.energy(3).at(s * 1.05, .32, .9, 0, -s * .28, 0).cube(.12, .08, 2.2); } k.set('chrome').at(0, 0, .95, PI / 2, 0, 0).cyl(.42, .9, 14, .06); this.hilt = new Part(k.geo(), uber(tex.armor, { scale: .3, instanced: true }), 4);
   }
-  reset() { for (const k of SLOTS) this.cd[k] = 0; this.stopAll(); }
+  reset() { this.stopAll(); }
   stopAll() { for (const r of this.runs) r.end?.(true); this.runs = []; this.slashes = []; this.later = []; this.blades = []; this.hist = []; for (const m of [...this.sp, ...this.bl, this.beam, this.orb, this.lance, this.ribbon]) m.visible = false; this.ph.count = 0; this.cam.dist = this.cam.up = this.cam.side = this.cam.fov = 0; this.dark = 0; if (G.gfx) G.gfx.u.dark = 0; G.audio?.stopLoop('starbeam'); for (const a of [G.me, G.co?.ally]) if (a?.mech) a.mech.pose = null; }
   get busy() { return this.runs.some(r => r.A === G.me && r.lock > r.t); }
   // ---- input ----
   get mine() { return FRAMES[G.me.mech.frame].sp; }
-  keys(kp) { const id = this.mine; if (G.me.dead) return; if (kp('KeyV')) this.use(id); else if (id === 'cleave' && kp('KeyB')) this.use('cleft'); }
-  use(id, free) { const S = SUPERS[id], c = S.share || id, P = G.me; if (!free) { if (this.busy) return false; if (this.cd[c] > 0) { G.audio.play('ui', .4, .6); return false; } this.cd[c] = SUPERS[c].cd; } const seed = Math.random(); if (P.grap) P.endGrapple(false); G.net?.emit(['su', id, Math.round(seed * 1e4) / 1e4]); this.start(id, P, seed); G.hud.toast(S.name, id === 'cleft' ? 'DESCENDING EDGE' : '', 'sup'); G.game.stats.supers = (G.game.stats.supers || 0) + 1; return true; }
+  use(id) { const S = SUPERS[id], P = G.me; if (this.busy) return false; const seed = Math.random(); if (P.grap) P.endGrapple(false); G.net?.emit(['su', id, Math.round(seed * 1e4) / 1e4]); this.start(id, P, seed); G.hud.toast(S.name, id === 'cleft' ? 'DESCENDING EDGE' : '', 'sup'); G.game.stats.supers = (G.game.stats.supers || 0) + 1; return true; }
   start(id, A, seed = Math.random()) { const r = { id, A, t: 0, me: A === G.me, od: A.odT > 0, ev: [], seed, pose: { w: 0, tw: 0, pit: 0, cr: 0, y: [null, null], p: [0, 0], arm: [0, 0] } }; this['s_' + id](r); r.ev.sort((a, b) => a[0] - b[0]); this.runs = this.runs.filter(o => !(o.A === A && o.lock)); this.runs.push(r); return r; }
   // ---- shared cinematic verbs ----
   stop(s) { if (!G.net) G.fx.hitstop = Math.max(G.fx.hitstop, s); }
@@ -64,7 +62,7 @@ export class Supers {
   slice(ang, k = 1) { const u = G.gfx.u; u.slice = k; u.sliceA = ang; }
   // dust, grit and sparks dragged towards a point: the world reacting to the charge
   draw(p, rad, n, c, y0 = 0) { const P = G.fx.p; for (let i = P.n(n); i > 0; i--) { const a = rand(6.28), d = rad * rand(.45, 1), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = Math.random() < .6 ? y0 + rand(.3, 2) : p.y + rand(-.5, .8) * rad, l = rand(.35, .6), k = 1 / l; P.add(Math.random() < .3 ? T.CHUNK : T.SPARK, x, y, z, (p.x - x) * k, (p.y - y) * k, (p.z - z) * k, l, .05, .16, c[0], c[1], c[2], 1, 0, 0, 1.4); } if (Math.random() < .5 * P.mul) { const a = rand(6.28), d = rad * .9; P.add(T.SMOKE, p.x + Math.cos(a) * d, y0 + .5, p.z + Math.sin(a) * d, -Math.cos(a) * rad * .9, rand(1, 4), -Math.sin(a) * rad * .9, 1, 1, 4, .3, .27, .25, .4, .6, 0, 1, rand(-1, 1)); } }
-  power(e, base, f) { return G.combat.dm(.6) * (base + e.max * (e.boss ? f * .055 : e.type === 'siege' ? f * .5 : f)); }
+  power(e, base, f) { return G.combat.dm(.5) * (base + e.max * (e.boss ? f * .055 : e.type === 'siege' ? f * .5 : f)); }
   hurt(r, e, base, f, o) { if (!r.me || e.dead) return; G.enemies.damage(e, this.power(e, base, f), { x: e.c.x, y: e.c.y, z: e.c.z, aux: true, w: r.id, ...o }); }
   launch(r, e, v, away) { if (!r.me || e.dead || e.boss || e.type === 'siege') return; const k = e.type === 'walker' || e.type === 'artillery' ? .7 : 1; if (G.net && !G.net.host) { G.net.pulls.set(e.id, [away ? away.x * v * .5 : 0, v * k, away ? away.z * v * .5 : 0, .8]); return; } e.stag = Math.max(e.stag, 1.1); e.vel.y = Math.max(e.vel.y, v * k); if (away) { e.vel.x += away.x * v * .6; e.vel.z += away.z * v * .6; } }
 
@@ -188,7 +186,7 @@ export class Supers {
 
   // ---- frame ----
   update(dt) {
-    const rate = G.me.odT > 0 ? 1.25 : 1; for (const k of SLOTS) { const was = this.cd[k]; this.cd[k] = Math.max(0, was - dt * rate); if (was > 0 && !this.cd[k]) G.hud.tick(SUPERS[k].short + ' READY', 2); } const c = this.cam; if (!this.runs.some(r => r.me)) { c.dist = c.up = c.side = c.fov = 0; this.dark = damp(this.dark, 0, 5, dt); }
+    const c = this.cam; if (!this.runs.some(r => r.me)) { c.dist = c.up = c.side = c.fov = 0; this.dark = damp(this.dark, 0, 5, dt); }
     for (let i = this.later.length - 1; i >= 0; i--) { const l = this.later[i]; l[0] -= dt; if (l[0] <= 0) { this.later.splice(i, 1); l[1](); } }
     for (let i = this.runs.length - 1; i >= 0; i--) { const r = this.runs[i]; r.t += dt; if (r.A.dead && r.id !== 'god' && r.id !== 'phantom') r.t = r.dur + 1; else { while (r.ev.length && r.ev[0][0] <= r.t) r.ev.shift()[1](); r.run(r.t, dt); if (r.pose.w > 0) r.A.mech.pose = r.pose; else if (r.A.mech.pose === r.pose) r.A.mech.pose = null; } if (r.t > r.dur) { r.end?.(); if (r.A.mech.pose === r.pose) r.A.mech.pose = null; this.runs.splice(i, 1); } }
     this.slashes = this.slashes.filter(s => this.slashStep(s, dt)); this.phantoms(dt); this.waveStep(dt); this.drawRibbon(); G.gfx.u.dark = Math.max(this.dark, G.player.odDip || 0);

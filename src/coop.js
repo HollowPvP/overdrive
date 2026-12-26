@@ -10,7 +10,7 @@ import { THEMES } from './shaders.js';
 import { T } from './particles.js';
 import { FOES } from './foes.js';
 import { breach } from './boss.js';
-const $ = i => document.getElementById(i), VER = 3, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
+const $ = i => document.getElementById(i), VER = 4, r2 = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v?.isVector3 ? [r2(v.x), r2(v.y), r2(v.z)] : v, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => Number.isFinite(v) ? v : 0;
 const ST = ['move', 'wind', 'fire', 'lunge', 'back', 'stomp', 'main', 'in', 'out'], _a = new THREE.Vector3(), _b = new THREE.Vector3(), _z = new THREE.Vector3();
 const GREEN = new THREE.Color(.3, 2.3, .55), VIOLET = new THREE.Color(3.4, .75, 4.2), OC = [9, 1.3, .35];
 const GUN = { vulcan: ['bullet', 13, .17, .9, [9, 4.6, 1.2], 'vulcan', .5, .85], plasma: ['plasma', 9, .16, 3, [.5, 2.6, 1.5], 'plasma', .8, 1.7], missile: ['missile', 9, .16, 4.5, [6, 2.6, .7], 'missile', .55, 1.1], rocket: ['rocket', 9, .16, 3, [7, 2.2, .5], 'rocket', .6, 1.6] };
@@ -54,7 +54,7 @@ export class Coop {
   async enter() { const c = $('c-code').value.trim().toUpperCase(); if (!CODE.test(c)) { $('c-msg').textContent = 'Codes are 6 letters and numbers, and never use I, O, 0 or 1.'; return; } G.audio.resume(); const l = this.fresh(false); $('c-join').disabled = true; $('c-msg').textContent = 'Connecting'; try { await l.join(c); } catch (e) { if (this.link === l) { this.drop(); this.view('idle', this.why(e)); } } $('c-join').disabled = false; }
   url() { return (/^https?:$/.test(location.protocol) ? location.origin + location.pathname : 'https://hollowpvp.github.io/overdrive/') + '#join=' + this.code; }
   async copy() { let ok = false; try { await navigator.clipboard.writeText(this.url()); ok = true; } catch { } $('c-copy').textContent = ok ? 'Copied. Send it to your friend' : 'Copying is blocked. Read out the code'; }
-  hello() { const s = G.settings; this.emit(['hi', VER, s.callsign || '', s.frame, s.paint, s.arms, s.pods, s.arena, diff()]); this.flush(); }
+  hello() { const s = G.settings; this.emit(['hi', VER, s.callsign || '', s.frame, s.paint, FRAMES[s.frame].arms, FRAMES[s.frame].pods, s.arena, diff()]); this.flush(); }
   room() {
     const a = this.peer, s = G.settings, box = $('c-pilots'); this.view('room'); box.textContent = ''; for (const [n, f] of [[(s.callsign || 'You') + (s.callsign ? ' (you)' : ''), s.frame], [a.name, a.frame]]) { const d = document.createElement('div'), x = document.createElement('span'), b = document.createElement('b'); x.textContent = n; b.textContent = FRAMES[f].name; d.append(x, b); box.append(d); }
     const z = this.host ? s.arena : a.arena, d = this.host ? diff() : a.diff; $('c-info').textContent = `${THEMES[z].name}, ${['Recruit', 'Standard', 'Nightmare'][d] || 'Standard'}. ${this.host ? 'Your zone and difficulty are used.' : 'The host picks the zone and difficulty.'}`; this.ready = [null, null]; this.label();

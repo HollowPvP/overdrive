@@ -7,7 +7,7 @@ import { World } from './world.js';
 import { THEMES } from './shaders.js';
 import { FX } from './fx.js';
 import { Part, drawRig } from './rig.js';
-import { Flames } from './mech.js';
+import { Flames, FRAMES } from './mech.js';
 import { Player } from './player.js';
 import { Combat } from './combat.js';
 import { Enemies } from './enemies.js';
@@ -33,7 +33,7 @@ async function boot() {
   G.warm = () => { // draw everything once so nothing compiles in the middle of a fight
     const on = [...G.sup.sp, ...G.sup.bl, G.sup.beam, G.sup.orb, G.sup.lance, G.sup.ribbon, G.ocean?.bed, ...G.ground.warm].filter(m => m && !m.visible), g = new THREE.BoxGeometry(), tmp = ['m', 'c', 'a', 'b'].map(k => { const m = new THREE.Mesh(g, cutMat(tex, k)); m.position.set(0, -60, 0); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; G.scene.add(m); return m; }); G.sup.ph.count = 1; for (const m of on) m.visible = true; G.gfx.render(.016); for (const m of on) m.visible = false; G.sup.ph.count = 0; for (const m of tmp) G.scene.remove(m); g.dispose();
   };
-  await step(.25, 'Raising the ' + (G.settings.arena === 'foundry' ? 'foundry' : 'shipyard')); G.setArena(G.settings.arena); await step(.45, 'Assembling the platform'); G.fx = new FX(tex); G.ground = new Ground(tex); G.halves = new Halves(tex); G.sup = new Supers(tex); G.flames = new Flames(); G.S = baseStats(); G.player = G.me = new Player(tex); G.player.arms = [...G.settings.arms]; G.player.pods = [...G.settings.pods]; G.player.mech.setPaint(G.settings.paint); G.player.mech.setFrame(G.settings.frame); G.player.mech.setWeapons(G.player.arms, G.player.pods);
+  await step(.25, 'Raising the ' + (G.settings.arena === 'foundry' ? 'foundry' : 'shipyard')); G.setArena(G.settings.arena); await step(.45, 'Assembling the platform'); G.fx = new FX(tex); G.ground = new Ground(tex); G.halves = new Halves(tex); G.sup = new Supers(tex); G.flames = new Flames(); G.S = baseStats(); G.player = G.me = new Player(tex); { const f = FRAMES[G.settings.frame]; G.player.arms = [...f.arms]; G.player.pods = [...f.pods]; } G.player.mech.setPaint(G.settings.paint); G.player.mech.setFrame(G.settings.frame); G.player.mech.setWeapons(G.player.arms, G.player.pods);
   await step(.6, 'Waking the enemy'); G.combat = new Combat(); G.enemies = new Enemies(tex); G.audio = new Audio(); G.hud = new HUD(); G.input = new Input($('gl')); G.game = new Game(); G.combat.reset(); G.player.reset(); G.enemies.reset(); G.world.resetProps();
   await step(.7, 'Synthesising audio'); try { await G.audio.init(p => { $('lb').style.width = 70 + p * 18 + '%'; }); } catch (e) { console.warn('audio unavailable', e); }
   G.applyQuality = () => { G.gfx.setQuality(G.settings.quality, G.settings.res); G.fx.p.mul = G.gfx.q.part; G.fx.ash.g.instanceCount = G.fx.ash.max * Math.min(1, G.gfx.q.part); $('fps').hidden = !G.settings.fps; }; G.applyQuality(); G.ui = new UI(); G.co = new Coop(tex); G.co.beat = d => tick(d);
