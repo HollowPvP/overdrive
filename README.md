@@ -18,6 +18,8 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 - 89 upgrades between waves. Conversions rebuild a weapon outright (beams, saws, black holes, thrown blades, a teleport), others only fit one mech or fire by themselves. The unusual ones live in `src/mods.js`. Paint jobs are earned; Leaderboards, Your runs, lists what each one needs.
 - Fourteen battlefields, almost everything in them destructible. Killing the boss every fifth wave moves you to the next one, in a shuffled order with no repeats until you have seen them all: Leviathan Deep (fought gliding on open water), Foundry District, Frozen Shipyard, Buried Kings, Neon Sprawl, Drowned Temple, The Caldera, Crystal Hollow, Orbital Ring, Mirror Flats, Cathedral of Iron, Redline Canyon, The Last Carnival and Blossom Shrine. They are defined in `src/maps1.js`, `src/maps2.js` and `src/themes.js`.
 - A boss every fifth wave, drawn from six in a shuffled order: Moloch the walking fortress, Vesper the strike carrier, Ixion, Asura, Seraph and Typhon. They live in `src/bosses.js`.
+- Every boss, Abaddon included, arrives in its own short cutscene (`src/cine.js`). Hold Space to skip; in co-op both players have to.
+- A minimap under the wave counter shows every enemy as a red dot. With three or fewer left it zooms out to fit them and shows the distance to the nearest.
 - Abaddon on wave 25, and every 25th wave after it: a horned giant with four health bars who gains attacks as he loses them, under a black sun. He lives in `src/abaddon.js`. The run goes on once he falls.
 - A score card to paste into a chat.
 - Photo mode, from the pause menu.

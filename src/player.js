@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { IDLE } from './cine.js';
 import { G, clamp, lerp, damp, rand, wrapPi, diff } from './ctx.js';
 import { Mech } from './mech.js';
 import { SUPERS } from './super.js';
@@ -50,9 +51,9 @@ export class Player {
   }
   update(dt) {
     const I = G.input, S = G.S, od = this.odT > 0, u = G.gfx.u; if (this.dead) { if (this.down) { const v = this.vel, k = Math.exp(-4 * dt), [mx, my] = I.look(dt); this.yaw = wrapPi(this.yaw - mx * .0021 * (G.settings.sens ?? 1)); this.pitch = clamp(this.pitch - my * .0021 * (G.settings.sens ?? 1) * (G.settings.invert ? -1 : 1), -1.05, 1.15); v.x *= k; v.z *= k; v.y -= 70 * dt; this.ground = G.world.move(this.pos, v, dt, this.r, this.h, 1.6).ground; this.center.set(this.pos.x, this.pos.y + 5, this.pos.z); this.mech.crouch.t = 1.8; this.mech.od = damp(this.mech.od, 0, 3, dt); u.od = damp(u.od, 0, 3, dt); u.speed = damp(u.speed, 0, 5, dt); this.mech.dmg = 1; this.mech.update(dt, { pos: this.pos, vel: v, yaw: this.mech.hipYaw, pitch: -.5, aim: _a.set(this.pos.x + Math.sin(this.mech.hipYaw) * 30, this.pos.y - 12, this.pos.z + Math.cos(this.mech.hipYaw) * 30), ground: this.ground, boosting: false, dash: 0, jet: false }); if (Math.random() < dt * 12) G.fx.sparks(this.pos.x + rand(-1, 1), this.pos.y + 4, this.pos.z + rand(-1, 1), 0, 1, 0, 5, 20); } else this.vel.multiplyScalar(Math.exp(-3 * dt)); this.camera(dt); return; }
-    const [mx, my] = I.look(dt), se = .0021 * (G.settings.sens ?? 1) * (this.fov / 78); this.yaw = wrapPi(this.yaw - mx * se); this.pitch = clamp(this.pitch - my * se * (G.settings.invert ? -1 : 1), -1.05, 1.15);
+    const cut = G.cine.on, [mx, my] = I.look(dt).map(v => cut ? 0 : v), se = .0021 * (G.settings.sens ?? 1) * (this.fov / 78); this.yaw = wrapPi(this.yaw - mx * se); this.pitch = clamp(this.pitch - my * se * (G.settings.invert ? -1 : 1), -1.05, 1.15);
     for (const k of ['dashCd', 'inv', 'evadeCd', 'overloadCd']) this[k] = Math.max(0, this[k] - dt); this.hurtT += dt;
-    const bot = G.bot?.(dt); const kd = c => bot ? bot.keys.has(c) : I.down(c), kp = c => bot ? bot.hit.has(c) : I.pressed(c);
+    const bot = cut ? IDLE : G.bot?.(dt); const kd = c => bot ? bot.keys.has(c) : I.down(c), kp = c => bot ? bot.hit.has(c) : I.pressed(c);
     let f = I.pad && !bot && I.mag ? -I.ay : (kd('KeyW') || kd('ArrowUp') ? 1 : 0) - (kd('KeyS') || kd('ArrowDown') ? 1 : 0), r = I.pad && !bot && I.mag ? I.ax : (kd('KeyD') || kd('ArrowRight') ? 1 : 0) - (kd('KeyA') || kd('ArrowLeft') ? 1 : 0); const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); let wx = sn * f - cs * r, wz = cs * f + sn * r; const wl = Math.hypot(wx, wz); if (wl) { wx /= wl; wz /= wl; } const mag = I.pad && !bot && I.mag ? Math.max(.35, I.mag) : 1;
     const sh = kd('ShiftLeft') || kd('ShiftRight'); if (kp('ShiftLeft') || kp('ShiftRight')) this.dash(wx, wz);
     // boost
@@ -94,7 +95,7 @@ export class Player {
   }
   updateDrones(dt) {
     const S = G.S; while (this.drones.length < S.drones) this.drones.push({ p: this.center.clone(), t: rand(1), a: this.drones.length * 2.1 }); const e = energy.value;
-    this.drones.forEach((d, i) => { d.a += dt * 1.3; _a.set(this.center.x + Math.cos(d.a) * 6, this.center.y + 4.5 + Math.sin(d.a * 2.3) * .8, this.center.z + Math.sin(d.a) * 6); d.p.lerp(_a, 1 - Math.exp(-9 * dt)); G.enemies.droneBody(d.p, d.a); d.t -= dt * (this.odT > 0 ? 1.8 : 1); if (d.t <= 0) { const t = G.enemies.nearest(d.p, 95); if (t && G.world.clear(d.p.x, d.p.y, d.p.z, t.c.x, t.c.y, t.c.z)) { d.t = .42; G.fx.beam(d.p, t.c, .3, [e.r * 2.4, e.g * 2.4, e.b * 2.4], .12); G.enemies.damage(t, 26 * S.dmg * S.droneDmg, { x: t.c.x, y: t.c.y, z: t.c.z, aux: true }); if (S.chain) G.combat.arc(t.c, 16, 20 * S.chain * S.dmg, 1, t); G.audio.at('drone', d.p.x, d.p.y, d.p.z, .3); } else d.t = .15; } });
+    this.drones.forEach((d, i) => { d.a += dt * 1.3; _a.set(this.center.x + Math.cos(d.a) * 6, this.center.y + 4.5 + Math.sin(d.a * 2.3) * .8, this.center.z + Math.sin(d.a) * 6); d.p.lerp(_a, 1 - Math.exp(-9 * dt)); G.enemies.droneBody(d.p, d.a); d.t -= dt * (this.odT > 0 ? 1.8 : 1); if (d.t <= 0 && !G.cine.on) { const t = G.enemies.nearest(d.p, 95); if (t && G.world.clear(d.p.x, d.p.y, d.p.z, t.c.x, t.c.y, t.c.z)) { d.t = .42; G.fx.beam(d.p, t.c, .3, [e.r * 2.4, e.g * 2.4, e.b * 2.4], .12); G.enemies.damage(t, 26 * S.dmg * S.droneDmg, { x: t.c.x, y: t.c.y, z: t.c.z, aux: true }); if (S.chain) G.combat.arc(t.c, 16, 20 * S.chain * S.dmg, 1, t); G.audio.at('drone', d.p.x, d.p.y, d.p.z, .3); } else d.t = .15; } });
   }
   camera(dt) {
     const c = G.cam, S = G.settings, k = this.dead ? 3 : 24; this.camP.x = damp(this.camP.x, this.pos.x, k, dt); this.camP.z = damp(this.camP.z, this.pos.z, k, dt); this.camP.y = damp(this.camP.y, this.pos.y, 15, dt); this.camDip = damp(this.camDip || 0, 0, 9, dt); this.fovKick = damp(this.fovKick || 0, 0, 7, dt);
