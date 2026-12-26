@@ -3,7 +3,7 @@ import { Kit } from './kit.js';
 const PI = Math.PI, RED = [1, .1, .025], HOT = [1, .34, .06];
 const K = fn => { const k = new Kit(); fn(k); return k.geo(); };
 const quadLeg = (k1, k2, k3) => ({ k1, k2, k3 });
-function legs4(D, H, A, B, scale, style) { // coxa(yaw) > femur > tibia, all pointing +Z
+export function legs4(D, H, A, B, scale, style) { // coxa(yaw) > femur > tibia, all pointing +Z
   H.forEach((h, i) => {
     D['cox' + i] = { p: 'body', at: h, geo: K(k => { k.set('steel').at(0, 0, 0).cyl(.55 * scale, 1.1 * scale, 16, .08 * scale); k.set('frame').at(0, 0, .4 * scale).box(.8 * scale, .8 * scale, 1.1 * scale, .1 * scale); }) };
     D['fem' + i] = { p: 'cox' + i, at: [0, 0, .5 * scale], geo: K(k => { const s = scale; k.set('steel').at(0, 0, 0, 0, 0, PI / 2).cyl(.5 * s, 1.2 * s, 14, .07 * s); k.set('frame').at(0, 0, A / 2).box(.55 * s, .7 * s, A, .1 * s); k.set(style[0]).at(0, .3 * s, A * .52, 0, 0, 0).box(1.05 * s, .6 * s, A * .72, .14 * s, { tx: .7, tz: .92 }); k.set(style[1]).at(0, .62 * s, A * .5).box(.3 * s, .1 * s, A * .5, .03 * s); k.set('steel').at(0, 0, A, 0, 0, PI / 2).cyl(.46 * s, 1.25 * s, 14, .06 * s); k.set('chrome').at(.32 * s, -.42 * s, A * .5, PI / 2).cyl(.09 * s, A * .7, 8, .02); k.at(-.32 * s, -.42 * s, A * .5, PI / 2).cyl(.09 * s, A * .7, 8, .02); }) };

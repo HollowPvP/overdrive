@@ -18,13 +18,14 @@ import { Game } from './game.js';
 import { UI, loadSettings } from './ui.js';
 import { baseStats } from './upgrades.js';
 import { Coop } from './coop.js';
+import './foes3.js';
 import { Ground } from './ground.js';
 import { Halves, cutMat } from './destruct.js';
 import { Supers } from './super.js';
 import { Cine } from './cine.js';
 const $ = i => document.getElementById(i), step = async (p, t) => { $('lb').style.width = p * 100 + '%'; $('lt').textContent = t; await new Promise(r => { const k = setTimeout(r, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(k); r(); }, 0)); }); };
 function begin() { Part.begin(); G.fx.s.n = 0; G.flames.n = 0; }
-function flush() { Part.end(); G.fx.flush(); G.flames.flush(); uTime.value = G.time % 1000; uCT.value = G.time; if (G.state === 'photo') uCut.value.set(0, 0, 1e4); else uCut.value.copy(G.cine?.on ? G.cine.look || G.player.center : G.player.center).applyMatrix4(G.cam.matrixWorldInverse.copy(G.cam.matrixWorld).invert()); G.gfx.focusShadow(G.cine?.on && !G.cine.done ? G.cine.B : G.player.pos); }
+function flush() { Part.end(); G.enemies?.domes.flush(); G.fx.flush(); G.flames.flush(); uTime.value = G.time % 1000; uCT.value = G.time; if (G.state === 'photo') uCut.value.set(0, 0, 1e4); else uCut.value.copy(G.cine?.on ? G.cine.look || G.player.center : G.player.center).applyMatrix4(G.cam.matrixWorldInverse.copy(G.cam.matrixWorld).invert()); G.gfx.focusShadow(G.cine?.on && !G.cine.done ? G.cine.B : G.player.pos); }
 
 async function boot() {
   G.settings = loadSettings(); if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches) { $('small').hidden = false; $('load').classList.remove('on'); return; }

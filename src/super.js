@@ -63,7 +63,7 @@ export class Supers {
   // dust, grit and sparks dragged towards a point: the world reacting to the charge
   draw(p, rad, n, c, y0 = 0) { const P = G.fx.p; for (let i = P.n(n); i > 0; i--) { const a = rand(6.28), d = rad * rand(.45, 1), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = Math.random() < .6 ? y0 + rand(.3, 2) : p.y + rand(-.5, .8) * rad, l = rand(.35, .6), k = 1 / l; P.add(Math.random() < .3 ? T.CHUNK : T.SPARK, x, y, z, (p.x - x) * k, (p.y - y) * k, (p.z - z) * k, l, .05, .16, c[0], c[1], c[2], 1, 0, 0, 1.4); } if (Math.random() < .5 * P.mul) { const a = rand(6.28), d = rad * .9; P.add(T.SMOKE, p.x + Math.cos(a) * d, y0 + .5, p.z + Math.sin(a) * d, -Math.cos(a) * rad * .9, rand(1, 4), -Math.sin(a) * rad * .9, 1, 1, 4, .3, .27, .25, .4, .6, 0, 1, rand(-1, 1)); } }
   power(e, base, f) { return G.combat.dm(.5) * (base + e.max * (e.boss ? f * .055 : e.type === 'siege' ? f * .5 : f)); }
-  hurt(r, e, base, f, o) { if (!r.me || e.dead) return; G.enemies.damage(e, this.power(e, base, f), { x: e.c.x, y: e.c.y, z: e.c.z, aux: true, w: r.id, ...o }); }
+  hurt(r, e, base, f, o) { if (!r.me || e.dead) return; G.enemies.damage(e, this.power(e, base, f), { x: e.c.x, y: e.c.y, z: e.c.z, aux: true, sup: true, w: r.id, ...o }); }
   launch(r, e, v, away) { if (!r.me || e.dead || e.boss || e.type === 'siege') return; const k = e.type === 'walker' || e.type === 'artillery' ? .7 : 1; if (G.net && !G.net.host) { G.net.pulls.set(e.id, [away ? away.x * v * .5 : 0, v * k, away ? away.z * v * .5 : 0, .8]); return; } e.stag = Math.max(e.stag, 1.1); e.vel.y = Math.max(e.vel.y, v * k); if (away) { e.vel.x += away.x * v * .6; e.vel.z += away.z * v * .6; } }
 
   // ================= VOID CLEAVER =================
