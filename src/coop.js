@@ -272,7 +272,7 @@ const ON = {
   b: guestOnly((c, m) => { const a = m.slice(1).map(num); G.combat.blast(a[0], a[1], a[2], a[3], a[4], { foe: true, local: true }); }),
   h: guestOnly((c, m) => { const a = m.slice(1).map(num); G.player.hurt(a[0], a[1], a[2], a[3]); }),
   v: guestOnly((c, m) => { const v = G.world.vents[m[1]]; if (v && v.s === 0) { v.s = 1; v.t = 1.25; } }),
-  wave: guestOnly((c, m) => { G.game.called(num(m[1]) | 0, String(m[2]).slice(0, 40), m[3]); }),
+  wave: guestOnly((c, m) => { G.game.called(num(m[1]) | 0, String(m[2]).slice(0, 40), m[3], m[4]); }),
   clear: guestOnly((c, m) => { G.game.wave = num(m[1]) | 0; G.game.clear(); }),
   props: guestOnly((c, m) => { if (Array.isArray(m[1])) G.world.setProps(m[1]); }),
   over: guestOnly(c => c.finish()),
