@@ -15,13 +15,17 @@ A third-person 3D mech survival shooter that runs in a browser tab. Everything (
 | Bastion | Juggernaut | Siege vulcans | Ground slam | WORLD ENDER |
 
 - Damage charges the ultimate. Using it also starts Overdrive: eight seconds of extra speed, damage and fire rate.
-- 110 upgrades between waves. Every card lists what it synchronizes with on your mech, and lights up the partners you already own. Conversions rebuild a weapon outright (beams, saws, black holes, thrown blades, a teleport), others only fit one mech or fire by themselves. The unusual ones live in `src/mods.js`. Paint jobs are earned; Leaderboards, Your runs, lists what each one needs.
+- More than 110 upgrades between waves. Every card lists what it synchronizes with on your mech, and lights up the partners you already own. Conversions rebuild a weapon outright (beams, saws, black holes, thrown blades, a teleport), others only fit one mech or fire by themselves. The unusual ones live in `src/mods.js`. Paint jobs are earned; Leaderboards, Your runs, lists what each one needs.
 - Fourteen battlefields, almost everything in them destructible. Killing the boss every fifth wave moves you to the next one, in a shuffled order with no repeats until you have seen them all: Leviathan Deep (fought gliding on open water), Foundry District, Frozen Shipyard, Buried Kings, Neon Sprawl, Drowned Temple, The Caldera, Crystal Hollow, Orbital Ring, Mirror Flats, Cathedral of Iron, Redline Canyon, The Last Carnival and Blossom Shrine. They are defined in `src/maps1.js`, `src/maps2.js` and `src/themes.js`.
-- Rounds grow without end: more machines each time, and more of them on the field at once (up to 62 alone, 76 in co-op). They lead their shots, so flying a steady circle gets you hit.
+- Rounds grow without end: more machines each time, and more of them on the field at once. They lead their shots, so flying a steady circle gets you hit.
+- Blackout rounds cut the power and switch you to night vision. Horde rounds send a swarm of one kind of machine. Finishing either earns a free upgrade.
+- Support machines change what you shoot first: Warden (a shield dome over the others), Mender (repairs them), Stalker (a laser sniper) and Brood (a flying hangar full of mites). They live in `src/foes3.js`.
+- Endless mode after Abaddon: no more rounds, the threat level climbs every 45 seconds, and bosses arrive at random, up to four at once. Press E to buy upgrades with salvage while you fight.
+- Mech Mastery (`src/mastery.js`): each mech earns its own experience and unlocks starting weapons, a second ultimate, paint and starting salvage over ten levels.
 - A boss every fifth wave, never alone, drawn from six in a shuffled order: Moloch the walking fortress, Vesper the strike carrier, Ixion, Asura, Seraph and Typhon. They live in `src/bosses.js`.
-- Every boss, Abaddon included, arrives in its own short cutscene (`src/cine.js`). Hold Space to skip; in co-op both players have to.
+- Every boss, Abaddon included, arrives in its own short cutscene (`src/cine.js`), except in endless mode. Hold Space to skip; in co-op every player has to.
 - A minimap under the wave counter shows every enemy as a red dot. With three or fewer left it zooms out to fit them and shows the distance to the nearest.
-- Abaddon on wave 25, and every 25th wave after it: a horned giant with four health bars who gains attacks as he loses them, under a black sun. He lives in `src/abaddon.js`. The run goes on once he falls.
+- Abaddon on wave 25: a horned giant with four health bars who gains attacks as he loses them, under a black sun. He lives in `src/abaddon.js`. Endless mode starts once he falls.
 - A score card to paste into a chat.
 - Photo mode, from the pause menu.
 
@@ -37,6 +41,8 @@ Progress is stored in the player's own browser. There is no game server.
 | Right mouse | LT | Secondary attack. Longbow: Rail Volley, a railgun beam through the five machines nearest your aim |
 | Space | A | Jump, hold to fly |
 | Shift | LB | Dash (ground or air), hold to boost |
+| Q | D-pad down | Mark a machine or a spot for the team (co-op) |
+| E, then 1 2 3 | D-pad up, then X Y B | Buy upgrades (endless mode) |
 | R | RB | Ultimate, when it is charged |
 | Esc | Start | Pause |
 
@@ -83,7 +89,7 @@ Scores live in a free Firebase project (Cloud Firestore, Spark plan). The projec
 
 ## Co-op
 
-Two players, browser to browser. One hosts and sends a link or a six-character code; the other joins. The host's browser runs the enemies and waves, and each browser decides what hits its own pilot. A downed player can be repaired by standing next to them, or gets back up when the wave ends. If either player drops out, the other carries on alone.
+Up to four players, browser to browser. One hosts and sends a link or a six-character code; the others join. Empty seats can be filled with bot pilots (`src/bots.js`), and a bot takes over for anyone who leaves. The host's browser runs the enemies and waves, and each browser decides what hits its own pilot. A downed player can be repaired by standing next to them, or gets back up when the wave ends. If either player drops out, the other carries on alone.
 
 Game traffic goes straight between the players over WebRTC, so they can see each other's IP address. The Firebase project only passes the two connection messages, in `rooms/<code>`. A room can be opened by its code but not listed, can't be read after 20 minutes, and is deleted once the players connect. There is no relay server, so some strict networks (offices, schools, some mobile carriers) can't connect.
 

@@ -320,5 +320,5 @@ export class World {
   }
 }
 let PM = null; const PMATS = tex => PM ||= { m: uber(tex.metal, { scale: .1, instanced: true, cover: true }), c: uber(tex.concrete, { scale: .13, instanced: true, cover: true }) };
-const CS = 20, GO = 340, GN = GO * 2 / CS, cell = v => { const i = Math.floor((v + GO) / CS); return i < 0 ? 0 : i >= GN ? GN - 1 : i; }, _ray = []; let stamp = 0;
+const CS = 20, GO = 340, GN = GO * 2 / CS, cell = v => { const i = Math.floor((v + GO) / CS); return i > 0 ? i < GN ? i : GN - 1 : 0; }, _ray = []; let stamp = 0;
 const _res = {}, _p = new THREE.Vector3(), _q = new THREE.Vector3();
