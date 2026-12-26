@@ -10,8 +10,8 @@ import { Part } from './rig.js';
 import { uber } from './materials.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _c = V(), _d = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V(), UP = V(0, 1, 0), Z = V(0, 0, 1), PI = Math.PI;
 export const SUPERS = {
-  cleave: { key: 'KeyV', cap: 'V', name: 'VOID CLEAVER', short: 'CLEAVER', cd: 13 }, cleft: { key: 'KeyB', cap: 'B', share: 'cleave', name: 'VOID CLEAVER' }, star: { key: 'KeyZ', cap: 'Z', name: 'STARBREAKER', short: 'STARBREAKER', cd: 28 },
-  god: { key: 'KeyG', cap: 'G', name: 'GODFALL', short: 'GODFALL', cd: 30 }, phantom: { key: 'KeyT', cap: 'T', name: 'PHANTOM ARRAY', short: 'PHANTOMS', cd: 26 }, world: { key: 'KeyH', cap: 'H', name: 'WORLD ENDER', short: 'WORLD ENDER', cd: 40 },
+  cleave: { key: 'KeyV', cap: 'V', name: 'VOID CLEAVER', short: 'CLEAVER', cd: 26 }, cleft: { key: 'KeyB', cap: 'B', share: 'cleave', name: 'VOID CLEAVER' }, star: { key: 'KeyZ', cap: 'Z', name: 'STARBREAKER', short: 'STARBREAKER', cd: 65 },
+  god: { key: 'KeyG', cap: 'G', name: 'GODFALL', short: 'GODFALL', cd: 70 }, phantom: { key: 'KeyT', cap: 'T', name: 'PHANTOM ARRAY', short: 'PHANTOMS', cd: 60 }, world: { key: 'KeyH', cap: 'H', name: 'WORLD ENDER', short: 'WORLD ENDER', cd: 95 },
 };
 export const SLOTS = ['cleave', 'star', 'god', 'phantom', 'world'];
 const kf = (t, k) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) { const u = (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]); return lerp(k[i - 1][1], k[i][1], u * u * (3 - 2 * u)); } return k[k.length - 1][1]; };
@@ -62,7 +62,7 @@ export class Supers {
   slice(ang, k = 1) { const u = G.gfx.u; u.slice = k; u.sliceA = ang; }
   // dust, grit and sparks dragged towards a point: the world reacting to the charge
   draw(p, rad, n, c, y0 = 0) { const P = G.fx.p; for (let i = P.n(n); i > 0; i--) { const a = rand(6.28), d = rad * rand(.45, 1), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = Math.random() < .6 ? y0 + rand(.3, 2) : p.y + rand(-.5, .8) * rad, l = rand(.35, .6), k = 1 / l; P.add(Math.random() < .3 ? T.CHUNK : T.SPARK, x, y, z, (p.x - x) * k, (p.y - y) * k, (p.z - z) * k, l, .05, .16, c[0], c[1], c[2], 1, 0, 0, 1.4); } if (Math.random() < .5 * P.mul) { const a = rand(6.28), d = rad * .9; P.add(T.SMOKE, p.x + Math.cos(a) * d, y0 + .5, p.z + Math.sin(a) * d, -Math.cos(a) * rad * .9, rand(1, 4), -Math.sin(a) * rad * .9, 1, 1, 4, .3, .27, .25, .4, .6, 0, 1, rand(-1, 1)); } }
-  power(e, base, f) { return G.combat.dm(1) * (base + e.max * (e.boss ? f * .055 : e.type === 'siege' ? f * .5 : f)); }
+  power(e, base, f) { return G.combat.dm(.6) * (base + e.max * (e.boss ? f * .055 : e.type === 'siege' ? f * .5 : f)); }
   hurt(r, e, base, f, o) { if (!r.me || e.dead) return; G.enemies.damage(e, this.power(e, base, f), { x: e.c.x, y: e.c.y, z: e.c.z, aux: true, w: r.id, ...o }); }
   launch(r, e, v, away) { if (!r.me || e.dead || e.boss || e.type === 'siege') return; const k = e.type === 'walker' || e.type === 'artillery' ? .7 : 1; if (G.net && !G.net.host) { G.net.pulls.set(e.id, [away ? away.x * v * .5 : 0, v * k, away ? away.z * v * .5 : 0, .8]); return; } e.stag = Math.max(e.stag, 1.1); e.vel.y = Math.max(e.vel.y, v * k); if (away) { e.vel.x += away.x * v * .6; e.vel.z += away.z * v * .6; } }
 
@@ -186,7 +186,7 @@ export class Supers {
 
   // ---- frame ----
   update(dt) {
-    const rate = G.me.odT > 0 ? 2 : 1; for (const k of SLOTS) { const was = this.cd[k]; this.cd[k] = Math.max(0, was - dt * rate); if (was > 0 && !this.cd[k]) G.hud.tick(SUPERS[k].short + ' READY', 2); } const c = this.cam; if (!this.runs.some(r => r.me)) { c.dist = c.up = c.side = c.fov = 0; this.dark = damp(this.dark, 0, 5, dt); }
+    const rate = G.me.odT > 0 ? 1.25 : 1; for (const k of SLOTS) { const was = this.cd[k]; this.cd[k] = Math.max(0, was - dt * rate); if (was > 0 && !this.cd[k]) G.hud.tick(SUPERS[k].short + ' READY', 2); } const c = this.cam; if (!this.runs.some(r => r.me)) { c.dist = c.up = c.side = c.fov = 0; this.dark = damp(this.dark, 0, 5, dt); }
     for (let i = this.later.length - 1; i >= 0; i--) { const l = this.later[i]; l[0] -= dt; if (l[0] <= 0) { this.later.splice(i, 1); l[1](); } }
     for (let i = this.runs.length - 1; i >= 0; i--) { const r = this.runs[i]; r.t += dt; if (r.A.dead && r.id !== 'god' && r.id !== 'phantom') r.t = r.dur + 1; else { while (r.ev.length && r.ev[0][0] <= r.t) r.ev.shift()[1](); r.run(r.t, dt); if (r.pose.w > 0) r.A.mech.pose = r.pose; else if (r.A.mech.pose === r.pose) r.A.mech.pose = null; } if (r.t > r.dur) { r.end?.(); if (r.A.mech.pose === r.pose) r.A.mech.pose = null; this.runs.splice(i, 1); } }
     this.slashes = this.slashes.filter(s => this.slashStep(s, dt)); this.phantoms(dt); this.waveStep(dt); this.drawRibbon(); G.gfx.u.dark = Math.max(this.dark, G.player.odDip || 0);
