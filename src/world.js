@@ -19,7 +19,7 @@ export class World {
   constructor(tex, kind = 'foundry') {
     this.kind = kind; this.root = new THREE.Group(); G.scene.add(this.root); this.vents = []; this.titans = []; this.cols = []; this.props = []; this.emit = []; this.cones = []; this.structs = []; this.t = 0; this.boomT = 2; this.fix = []; this.fid = 1e5; const D = this.def = MAPS[kind]; this.dustC = D.dust; this.tex = tex;
     const K = this.K = { m: new Kit(), c: new Kit(), f: new Kit(), g: new Kit() }; this.R = rng(D.seed);
-    D.build(this);
+    D.build(this); this.outer();
     this.mats = MATS ||= { m: uber(tex.metal, { scale: .062 }), c: uber(tex.concrete, { scale: .11 }), f: uber(tex.metal, { scale: .02, windows: true }), g: uber(tex.concrete, { scale: .018 }) };
     for (const k in K) { if (!K[k].P.length) continue; const far = k === 'f' || k === 'g'; for (const g of K[k].chunks(far ? 420 : 72)) { const m = new THREE.Mesh(g, this.mats[k]); m.castShadow = !far; m.receiveShadow = !far; m.matrixAutoUpdate = false; this.root.add(m); } }
     if (D.sea) this.sea = new Sea(this, tex); else { const F = D.floor || {}, s = F.size || 3200, fl = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), floorMaterial(tex.floor, F.style, F)); fl.receiveShadow = true; this.root.add(fl); }
@@ -35,20 +35,20 @@ export class World {
     const p = { id: this.fid++, t, k, x, y, z, s, ry, hp: t.hp * s, col, alive: true, f: 0, m, seed: this.R(), fix: true }; col.prop = p; this.fix.push(p); return p;
   }
   // drop n of them wherever there is room
-  strew(k, n, gap = 4, o = {}) { const { s0 = .8, s1 = 1.2, r = 368, keep = 0, ok } = o; for (let i = 0, q = 0; i < n && q < n * 12; q++) { const x = (this.R() - .5) * r, z = (this.R() - .5) * r; if (Math.hypot(x, z) < keep || Math.hypot(x, z + 62) < 15 || !this.free(x, z, gap) || ok && !ok(x, z)) continue; this.put(Array.isArray(k) ? k[this.R() * k.length | 0] : k, x, z, { s: s0 + this.R() * (s1 - s0) }); i++; } }
+  strew(k, n, gap = 4, o = {}) { const { s0 = .8, s1 = 1.2, r = 528, keep = 0, ok } = o; if (!o.r) n = Math.round(n * 1.9); for (let i = 0, q = 0; i < n && q < n * 12; q++) { const x = (this.R() - .5) * r, z = (this.R() - .5) * r; if (Math.hypot(x, z) < keep || Math.hypot(x, z + 62) < 15 || !this.free(x, z, gap) || ok && !ok(x, z)) continue; this.put(Array.isArray(k) ? k[this.R() * k.length | 0] : k, x, z, { s: s0 + this.R() * (s1 - s0) }); i++; } }
   low(y) { return y < (this.sea ? 4.5 : 1); }
   // ---------- collision ----------
-  cbox(x, y0, z, w, h, d) { const c = { k: 0, x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2, on: true }; this.cols.push(c); return c; }
-  ccyl(x, y0, z, r, h) { const c = { k: 1, x, z, r, x0: x - r, x1: x + r, y0, y1: y0 + h, z0: z - r, z1: z + r, on: true }; this.cols.push(c); return c; }
-  groundAt(x, z, ym = 1e9, pad = 0) { let g = this.sea ? this.sea.y(x, z) : 0; for (const c of this.cols) { if (!c.on || c.y1 > ym || c.y1 <= g || x < c.x0 - pad || x > c.x1 + pad || z < c.z0 - pad || z > c.z1 + pad) continue; if (c.k && Math.hypot(x - c.x, z - c.z) > c.r + pad) continue; g = c.y1; } return g; }
+  cbox(x, y0, z, w, h, d) { if (this.tf) [x, z] = this.tf(x, z); const c = { k: 0, x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2, on: true }; this.cols.push(c); return c; }
+  ccyl(x, y0, z, r, h) { if (this.tf) [x, z] = this.tf(x, z); const c = { k: 1, x, z, r, x0: x - r, x1: x + r, y0, y1: y0 + h, z0: z - r, z1: z + r, on: true }; this.cols.push(c); return c; }
+  groundAt(x, z, ym = 1e9, pad = 0) { let g = this.sea ? this.sea.y(x, z) : 0; for (const c of this.around(x - pad, x + pad, z - pad, z + pad)) { if (!c.on || c.y1 > ym || c.y1 <= g || x < c.x0 - pad || x > c.x1 + pad || z < c.z0 - pad || z > c.z1 + pad) continue; if (c.k && Math.hypot(x - c.x, z - c.z) > c.r + pad) continue; g = c.y1; } return g; }
   // keeps very large machines out of tall structures (and out from under the freeway)
-  push(p, r, tall = 12) { for (let i = 0; i < 3; i++) for (const c of this.cols) { if (!c.on || c.y1 < tall || c.x1 - c.x0 + c.z1 - c.z0 < 5 || p.x < c.x0 - r || p.x > c.x1 + r || p.z < c.z0 - r || p.z > c.z1 + r) continue; const qx = clamp(p.x, c.x0, c.x1), qz = clamp(p.z, c.z0, c.z1); let nx = p.x - qx, nz = p.z - qz, l = Math.hypot(nx, nz); if (l > 1e-4) { if (l >= r) continue; nx /= l; nz /= l; l = r - l; } else { const a = p.x - c.x0, b = c.x1 - p.x, e = p.z - c.z0, f = c.z1 - p.z, m = Math.min(a, b, e, f); nx = m === a ? -1 : m === b ? 1 : 0; nz = nx ? 0 : m === e ? -1 : 1; l = m + r; } p.x += nx * l; p.z += nz * l; } return p; }
+  push(p, r, tall = 12) { for (let i = 0; i < 3; i++) for (const c of this.around(p.x - r, p.x + r, p.z - r, p.z + r)) { if (!c.on || c.y1 < tall || c.x1 - c.x0 + c.z1 - c.z0 < 5 || p.x < c.x0 - r || p.x > c.x1 + r || p.z < c.z0 - r || p.z > c.z1 + r) continue; const qx = clamp(p.x, c.x0, c.x1), qz = clamp(p.z, c.z0, c.z1); let nx = p.x - qx, nz = p.z - qz, l = Math.hypot(nx, nz); if (l > 1e-4) { if (l >= r) continue; nx /= l; nz /= l; l = r - l; } else { const a = p.x - c.x0, b = c.x1 - p.x, e = p.z - c.z0, f = c.z1 - p.z, m = Math.min(a, b, e, f); nx = m === a ? -1 : m === b ? 1 : 0; nz = nx ? 0 : m === e ? -1 : 1; l = m + r; } p.x += nx * l; p.z += nz * l; } return p; }
   // swept cylinder; resolves p in place. returns {ground, hitWall, ceil}
   move(p, v, dt, r, h, step = 1.4) {
     const stick = this.sea && step > 1.3 && v.y <= 0 ? 1.1 : .02, res = _res; res.col = null; res.ground = false; res.wall = 0; res.ceil = false; res.y = 0; const d = Math.hypot(v.x, v.y, v.z) * dt, n = Math.max(1, Math.ceil(d / .9)), s = dt / n;
     for (let i = 0; i < n; i++) {
       p.x += v.x * s; p.z += v.z * s;
-      for (let it = 0; it < 2; it++) for (const c of this.cols) {
+      const near = this.around(p.x - r - 2, p.x + r + 2, p.z - r - 2, p.z + r + 2); for (let it = 0; it < 2; it++) for (const c of near) {
         if (!c.on || p.x < c.x0 - r || p.x > c.x1 + r || p.z < c.z0 - r || p.z > c.z1 + r || p.y + step >= c.y1 || p.y + h <= c.y0) continue;
         let nx, nz, pen;
         if (c.k) { nx = p.x - c.x; nz = p.z - c.z; const l = Math.hypot(nx, nz) || .001; pen = r + c.r - l; if (pen <= 0) continue; nx /= l; nz /= l; }
@@ -57,7 +57,7 @@ export class World {
       }
       const L = ARENA - r; if (p.x > L) { p.x = L; if (v.x > 0) v.x = 0; } if (p.x < -L) { p.x = -L; if (v.x < 0) v.x = 0; } if (p.z > L) { p.z = L; if (v.z > 0) v.z = 0; } if (p.z < -L) { p.z = -L; if (v.z < 0) v.z = 0; }
       const oy = p.y; p.y += v.y * s;
-      if (v.y > 0) { for (const c of this.cols) if (c.on && c.y0 > 0 && oy + h <= c.y0 + .3 && p.y + h > c.y0 && p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1) { p.y = c.y0 - h; v.y = 0; res.ceil = true; } }
+      if (v.y > 0) { for (const c of near) if (c.on && c.y0 > 0 && oy + h <= c.y0 + .3 && p.y + h > c.y0 && p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1) { p.y = c.y0 - h; v.y = 0; res.ceil = true; } }
       const g = this.groundAt(p.x, p.z, oy + step, r * .45);
       if (v.y <= 0 && p.y <= g + stick || this.sea && p.y < g) { p.y = g; if (!res.ground) res.y = v.y; v.y = 0; res.ground = true; }
     } return res;
@@ -67,7 +67,7 @@ export class World {
     let best = max, hit = false; const N = this.hn || (this.hn = { x: 0, y: 1, z: 0 }); this.hc = null;
     if (dy < 0) { const t = -oy / dy; if (t < best && t >= 0) { best = t; hit = true; N.x = 0; N.y = 1; N.z = 0; } }
     const ex = ox + dx * max, ey = oy + dy * max, ez = oz + dz * max, ax = Math.min(ox, ex), bx = Math.max(ox, ex), ay = Math.min(oy, ey), by = Math.max(oy, ey), az = Math.min(oz, ez), bz = Math.max(oz, ez);
-    for (const c of this.cols) {
+    for (const c of this.along(ox, oz, dx, dz, max)) {
       if (!c.on || c.x1 < ax || c.x0 > bx || c.y1 < ay || c.y0 > by || c.z1 < az || c.z0 > bz) continue;
       let t0 = 0, t1 = best, nx = 0, ny = 0, nz = 0;
       if (Math.abs(dy) < 1e-7) { if (oy < c.y0 || oy > c.y1) continue; } else { let a = (c.y0 - oy) / dy, b = (c.y1 - oy) / dy, s = -1; if (a > b) { const q = a; a = b; b = q; s = 1; } if (a > t0) { t0 = a; nx = 0; ny = s; nz = 0; } if (b < t1) t1 = b; if (t0 > t1) continue; }
@@ -80,11 +80,39 @@ export class World {
     } return hit ? best : -1;
   }
   clear(ax, ay, az, bx, by, bz) { const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz); return l < .01 || this.ray(ax, ay, az, dx / l, dy / l, dz / l, l) < 0; }
-  free(x, z, r) { if (Math.abs(x) > ARENA - 6 || Math.abs(z) > ARENA - 6) return false; for (const c of this.cols) if (c.on && c.y0 < 8 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return false; return true; }
-  spot(cx, cz, r0, r1, r = 5) { for (let i = 0; i < 60; i++) { const a = Math.random() * TAU, d = rand(r0, r1), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (this.free(x, z, r)) return [x, z]; } return [clamp(cx, -150, 150), clamp(cz, -150, 150)]; }
+  free(x, z, r) { if (Math.abs(x) > ARENA - 6 || Math.abs(z) > ARENA - 6) return false; for (const c of this.around(x - r, x + r, z - r, z + r)) if (c.on && c.y0 < 8 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return false; return true; }
+  spot(cx, cz, r0, r1, r = 5) { for (let i = 0; i < 60; i++) { const a = Math.random() * TAU, d = rand(r0, r1), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (this.free(x, z, r)) return [x, z]; } return [clamp(cx, -230, 230), clamp(cz, -230, 230)]; }
   // ---------- architecture ----------
   // anything built inside fn becomes one structure that can be cut, toppled and broken up (see destruct.js)
-  struct(x, z, w, h, d, fn, o = {}) { const K = this.K, i = this.cols.length, e = this.emit.length; this.K = { ...K, m: new Kit(), c: new Kit() }; fn(); this.structs.push({ x, y: 0, z, w, h, d, kits: { m: this.K.m, c: this.K.c }, cols: this.cols.slice(i), emit: this.emit.slice(e), ...o }); this.K = K; }
+  struct(x, z, w, h, d, fn, o = {}) { const K = this.K, i = this.cols.length, e = this.emit.length; this.K = { ...K, m: new Kit(), c: new Kit() }; fn(); this.structs.push({ x, y: 0, z, w, h, d, kits: { m: this.K.m, c: this.K.c }, cols: this.cols.slice(i), emit: this.emit.slice(e), fn, o, once: this.once, ...o }); this.K = K; }
+  // The outer ring. Each map only draws its own middle; out here its smaller buildings are built again in new places, so
+  // every arena is twice the size and everything in the new half can be knocked down too.
+  outer() {
+    const src = this.structs.filter(s => s.fn && !s.once && !s.o.y && !this.structs.some(t => t.o.y && Math.hypot(t.x - s.x, t.z - s.z) < 5) && Math.max(s.w, s.d) < 58 && s.h < 95 && s.h > 3), R = this.R, used = new Map(), n = Math.min(46, Math.max(28, Math.round(src.length * 1.15))); if (!src.length) return;
+    for (let i = 0, q = 0; i < n && q < 2500; q++) {
+      const s = src[R() * src.length | 0], r = Math.max(s.w, s.d) / 2, E = ARENA - r - 10, x = (R() * 2 - 1) * E, z = (R() * 2 - 1) * E; if (Math.max(Math.abs(x), Math.abs(z)) < 168 || (used.get(s) || 0) > 1 + 44 / src.length || this.cols.some(c => !c.prop && c.y0 < 8 && x > c.x0 - r - 7 && x < c.x1 + r + 7 && z > c.z0 - r - 7 && z < c.z1 + r + 7)) continue;
+      const hit = p => Math.abs(p.x - x) < r + 3 && Math.abs(p.z - z) < r + 3; this.fix = this.fix.filter(p => !hit(p)); this.cols = this.cols.filter(c => !c.prop || !hit(c.prop)); // scenery makes way for buildings
+      const f = R() < .5 ? 1 : -1, K = this.K, T = this.tf = (a, b) => [x + (a - s.x) * f, z + (b - s.z) * f], n0 = [this.emit.length, this.cones.length, this.root.children.length, this.vents.length];
+      this.struct(x, z, s.w, s.h, s.d, () => { const ks = Object.values(this.K); for (const k of ks) { k.push(x, 0, z, 0, f < 0 ? Math.PI : 0, 0); k.push(-s.x, 0, -s.z); } s.fn(); for (const k of ks) { k.pop(); k.pop(); } for (const e of this.emit.slice(n0[0])) [e.x, e.z] = T(e.x, e.z); }, s.o); this.tf = null;
+      for (const c of this.cones.slice(n0[1])) [c[0], c[2]] = T(c[0], c[2]); for (const m of this.root.children.slice(n0[2])) { [m.position.x, m.position.z] = T(m.position.x, m.position.z); if (f < 0) m.rotation.y += Math.PI; } this.vents.length = n0[3]; used.set(s, (used.get(s) || 0) + 1); i++;
+    }
+  }
+  // ---------- broad phase: colliders by 20 metre squares ----------
+  grid() {
+    const N = GN, g = this.gd = Array.from({ length: N * N }, () => []); this.gc = this.cols; this.gl = this.cols.length;
+    for (const c of this.cols) { const i0 = cell(c.x0), i1 = cell(c.x1), j0 = cell(c.z0), j1 = cell(c.z1); c.q = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) g[j * N + i].push(c); }
+  }
+  // every collider that could touch this rectangle
+  around(x0, x1, z0, z1) {
+    if (this.gc !== this.cols || this.gl !== this.cols.length) this.grid(); const i0 = cell(x0), i1 = cell(x1), j0 = cell(z0), j1 = cell(z1); if (i0 === i1 && j0 === j1) return this.gd[j0 * GN + i0]; if (i1 - i0 > 12 && j1 - j0 > 12) return this.cols;
+    const o = [], q = ++stamp; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const c of this.gd[j * GN + i]) if (c.q !== q) { c.q = q; o.push(c); } return o;
+  }
+  // the same for a ray, square by square
+  along(ox, oz, dx, dz, max) {
+    if (this.gc !== this.cols || this.gl !== this.cols.length) this.grid(); let i = cell(ox), j = cell(oz); const o = _ray, q = ++stamp, si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1, ax = Math.abs(dx) < 1e-9 ? 1e9 : CS / Math.abs(dx), az = Math.abs(dz) < 1e-9 ? 1e9 : CS / Math.abs(dz), out = i < 1 || j < 1 || i > GN - 2 || j > GN - 2; o.length = 0; if (out) return this.cols;
+    let tx = ax > 9e8 ? 1e9 : ((i + (dx > 0 ? 1 : 0)) * CS - GO - ox) / dx, tz = az > 9e8 ? 1e9 : ((j + (dz > 0 ? 1 : 0)) * CS - GO - oz) / dz;
+    for (;;) { for (const c of this.gd[j * GN + i]) if (c.q !== q) { c.q = q; o.push(c); } const t = Math.min(tx, tz); if (t > max) break; if (tx < tz) { i += si; tx += ax; } else { j += sj; tz += az; } if (i < 0 || j < 0 || i >= GN || j >= GN) break; } return o;
+  }
   // hollow body: outer walls, floor slabs, columns, a lift core and furnished rooms, so that a cut shows a real building
   shell(k, pal, x, z, w, h, d, lit = [1, .52, .18], fh = 5.6) {
     const R = this.R, n = Math.max(2, Math.round(h / fh)), s = h / n, K = this.K[k], c = this.K.c, m = this.K.m, sub = pal === 'concrete' ? 'concreteD' : 'metalD'; const cw = w * .22, cd = d * .24;
@@ -197,13 +225,13 @@ export class World {
     // SW quadrant: machine halls and stepped platforms
     this.building(-118, 112, 40, 18, 28, { c: 'm', pal: 'metal' }); this.building(-84, 142, 18, 27, 18, {}); this.building(-146, 82, 16, 34, 16, { c: 'm', pal: 'metal' }); this.platform(-82, 84, 20, 8, 16); this.platform(-66, 70, 10, 4, 10); this.pipes(-138, 100, -138, 150, 22);
     // freeway across the south, broken in places
-    this.deck(-190, 48, 190, 48, 19, 15, [6, 13]); 
+    this.deck(-270, 48, 270, 48, 19, 15, [6, 13]); 
     // cover, walls and floodlights through the open lanes
     for (const [x, z, w, d, h] of [[-46, -52, 14, 2.4, 4.5], [48, -56, 2.4, 16, 4.5], [40, 78, 16, 2.4, 5], [-36, 96, 2.4, 14, 5], [0, -88, 22, 2.6, 5], [0, -140, 2.6, 18, 5], [74, 2, 2.6, 18, 4.5], [-76, 6, 2.6, 18, 4.5], [160, 10, 2.6, 22, 6], [-162, -20, 2.6, 22, 6], [30, 150, 18, 2.6, 5], [-30, 158, 12, 2.6, 5], [166, -40, 14, 2.6, 5], [-40, -120, 14, 2.4, 5], [40, -118, 14, 2.4, 5]]) this.wall(x, z, w, h, d);
     this.struct(51, -4, 19, 60, 18, () => this.tower(51, -4, 19, 60, 18)); this.struct(-53, -2, 18, 49, 20, () => this.tower(-53, -2, 18, 49, 20, [1, .62, .28], 'yellow'));
     this.building(0, -170, 34, 16, 14, { c: 'm', pal: 'metal' }); this.building(172, 128, 18, 30, 26, {}); this.building(-174, -160, 20, 38, 20, {}); this.building(168, -164, 24, 26, 20, { c: 'm', pal: 'metal' }); this.building(-20, 176, 26, 14, 12, {});
     for (const [x, z] of [[-42, -34], [44, -34], [-44, 30], [44, 30], [0, 78], [-70, -40], [150, -10], [-150, 24], [62, 112], [-40, 130], [20, -112], [146, -150], [-60, -150], [-176, 176]]) this.floodlight(x, z, 17 + R() * 6);
-    for (let i = 0; i < 90; i++) { const x = (R() - .5) * 370, z = (R() - .5) * 370; if (!this.free(x, z, 3)) continue; const k = .4 + R() * 1.1; this.K.c.set(R() < .5 ? 'concrete' : 'concreteD').at(x, k * .2, z, R() * 3, R() * 3, R() * .5).box(k * 1.6, k * .6, k, .1); if (R() < .4) this.K.m.set('rust').at(x + 1, .2, z, 0, R() * 3, .1).cube(2 + R() * 2, .12, .12); }
+    for (let i = 0; i < 170; i++) { const x = (R() - .5) * 530, z = (R() - .5) * 530; if (!this.free(x, z, 3)) continue; const k = .4 + R() * 1.1; this.K.c.set(R() < .5 ? 'concrete' : 'concreteD').at(x, k * .2, z, R() * 3, R() * 3, R() * .5).box(k * 1.6, k * .6, k, .1); if (R() < .4) this.K.m.set('rust').at(x + 1, .2, z, 0, R() * 3, .1).cube(2 + R() * 2, .12, .12); }
   }
   platform(x, z, w, h, d) { this.struct(x, z, w, h + 3, d, () => this._platform(x, z, w, h, d), { small: 1, hp: 900, mat: 'metal' }); }
   _platform(x, z, w, h, d) { this.B('m', 'metal', x, h - 1.2, z, w, 1.2, d, .15); this.cbox(x, h - 1.2, z, w, 1.2, d); this.fence(x, h, z, w, d); for (const a of [-1, 1]) for (const b of [-1, 1]) { this.B('m', 'metalD', x + a * (w / 2 - 1), 0, z + b * (d / 2 - 1), 1.1, h, 1.1, .1); this.cbox(x + a * (w / 2 - 1), 0, z + b * (d / 2 - 1), 1.1, h, 1.1); this.K.m.set('metalD').bar([x + a * (w / 2 - 1), h * .4, z + b * (d / 2 - 1)], [x + a * (w / 2 - 4), h - 1, z + b * (d / 2 - 1)], .35); } for (let i = 0; i < 4; i++) this.lamp(x + (i - 1.5) * w / 4, h - .6, z + d / 2 + .02, w / 7, .2, .1, [1, .5, .15], 5); }
@@ -215,7 +243,7 @@ export class World {
     const m = this.K.m; m.push(x, -2, z, -.25, .7, .35); m.set('hull').at(0, 7, 0).box(17, 14, 22, 1.6, { tx: .7, tz: .8 }); m.set('hull2').at(0, 11, 9).box(12, 8, 7, 1, { tx: .7 }); m.set('black').at(0, 11, 12.6).box(8, 2.4, 1, .3); m.set('frame'); for (let i = 0; i < 6; i++) m.tube([[-7, -3, 0], [-5, 1, 0], [0, 2.4, 0], [5, 1, 0], [7, -3, 0]].map(p => [p[0], p[1] + 13.6, i * 3.4 - 9]), .5, 8, 4); m.set('hull').at(-13, 6, 2, 0, 0, .5).box(8, 16, 9, 1); m.set('steel').at(-15, 7, 20, Math.PI / 2 - .15, 0, 0).cyl(1.9, 34, 18, .3); m.set('metalD').at(-15, 9.4, 34, Math.PI / 2 - .15, 0, 0).cyl(2.6, 6, 18, .4); m.set('frame').at(12, 3, 10, .9, 0, -.6).cyl(2.2, 20, 14, .4); m.set('hull2').at(16, 3, 17, .4, .4, 0).box(8, 5, 12, .8); m.pop(); this.cbox(x, 0, z, 20, 11, 20); this.emit.push({ k: 'fire', x: x - 3, y: 11, z: z - 2, s: 3, r: .07, t: 0 }, { k: 'smoke', x: x - 3, y: 13, z: z - 2, s: 6, r: .16, t: 0 }); }
   perimeter() {
     const R = this.R, A = ARENA + 6, m = this.K.m;
-    for (let side = 0; side < 4; side++) for (let i = -8; i < 8; i++) {
+    for (let side = 0; side < 4; side++) for (let i = -11; i < 11; i++) {
       const sun = side === 0, u = (i + .5) * 25, h = (sun ? 13 : 24) + (i % 2 ? 4 : 0) + R() * 3; const P = (a, o) => side === 0 ? [a, A + o] : side === 1 ? [A + o, a] : side === 2 ? [a, -A - o] : [-A - o, a], S = (a, b, c) => side % 2 ? [c, b, a] : [a, b, c]; const [x, z] = P(u, 4);
       this.B('c', i % 3 ? 'concrete' : 'concreteD', x, 0, z, ...S(24.6, h, 9), .5); const inn = o => P(u, -o);
       for (const e of [-1, 1]) { const [a, b] = P(u + e * 11, -1); this.B('c', 'concrete', a, 0, b, ...S(2.6, h + 2, 4), .35, side % 2 ? { tx: .5 } : { tz: .5 }); } let [a, b] = inn(.6); this.B('m', 'metal', a, 3, b, ...S(17, h * .45, .8), .2); [a, b] = inn(1.1); this.B('m', 'metalD', a, 4, b, ...S(12, h * .3, .5), .1);
@@ -224,12 +252,12 @@ export class World {
       if (R() < (sun ? .35 : .85)) { const w = 16 + R() * 10, hh = sun ? 22 + R() * 14 : 40 + R() * 60, [p, q] = P(u, 26 + R() * 14); this.building(p, q, w, hh, 16 + R() * 10, { c: R() < .5 ? 'c' : 'm', pal: R() < .5 ? 'concrete' : 'metal', col: false, roof: hh < 60 }); }
       if (i % 3 === 0) { const hh = 70 + R() * 80, r = 3 + R() * 2.5, [p, q] = P(u + 12, 62 + R() * 30); m.set('concrete').at(p, hh / 2, q).cyl(r * 1.3, hh, 20, .4, r * .8); for (let k = 0; k < 4; k++) { m.set(k % 2 ? 'redC' : 'tankW').at(p, hh * (.72 + k * .075), q).cyl(r * (.98 - k * .03), hh * .06, 20, .1); } m.set('metalD').at(p, hh, q).cyl(r * 1.02, 2, 20, .2); this.lamp(p, hh + 1.6, q, 1.2, 1, 1.2, [1, .08, .03], 20); this.emit.push({ k: i % 2 ? 'stack' : 'flare', x: p, y: hh + 1, z: q, s: r * 1.6, r: .22, t: R() }); }
     }
-    for (const [x, z, s] of [[-285, -210, 1], [-345, -130, 1.15], [300, -250, 1.2], [330, 120, 1]]) { const pr = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pr.push([(44 - 40 * t + 27 * t * t) * s * .9, 118 * t * s]); } pr.push([pr[14][0] - 2, 118 * s, 1], [pr[14][0] - 4, 90 * s]); this.K.c.set('concrete').at(x, 0, z).lathe(pr, 40); m.set('metalD').at(x, 116 * s, z).ring(pr[14][0] + .8, 1.4, 2, 40); this.emit.push({ k: 'steamL', x, y: 118 * s, z, s: 26 * s, r: .5, t: R() }); }
-    for (const [x, z, h, r] of [[250, -40, 95, .4], [-255, 90, 85, 2.4], [60, -290, 110, 1.2]]) { m.push(x, 0, z, 0, r); m.set('yellow'); for (let y = 0; y < h; y += 5) { for (const a of [-2, 2]) for (const b of [-2, 2]) m.at(a, y + 2.5, b).cube(.5, 5, .5); m.bar([-2, y, 2], [2, y + 5, 2], .3); m.bar([2, y, -2], [2, y + 5, 2], .3); } for (let q = -5; q < 14; q++) { m.at(q * 6, h + 2, 1.5).cube(6, .6, .6); m.at(q * 6, h + 2, -1.5).cube(6, .6, .6); m.at(q * 6, h + 5, 0).cube(6, .6, .6); m.bar([q * 6 - 3, h + 2, 1.5], [q * 6, h + 5, 0], .3); m.bar([q * 6, h + 5, 0], [q * 6 + 3, h + 2, -1.5], .3); } m.set('concreteD').at(-26, h, 0).box(9, 6, 5, .4); m.set('black').at(55, h - 20, 0).cube(.3, 44, .3); m.set('metalD').at(0, h + 8, 0).box(5, 9, 5, .3, { tx: .3, tz: .3 }); this.lamp(0, h + 13, 0, 1.4, 1.4, 1.4, [1, .08, .03], 26); m.pop(); }
+    for (const [x, z, s] of [[-385, -290, 1], [-425, -170, 1.15], [390, -330, 1.2], [410, 150, 1]]) { const pr = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pr.push([(44 - 40 * t + 27 * t * t) * s * .9, 118 * t * s]); } pr.push([pr[14][0] - 2, 118 * s, 1], [pr[14][0] - 4, 90 * s]); this.K.c.set('concrete').at(x, 0, z).lathe(pr, 40); m.set('metalD').at(x, 116 * s, z).ring(pr[14][0] + .8, 1.4, 2, 40); this.emit.push({ k: 'steamL', x, y: 118 * s, z, s: 26 * s, r: .5, t: R() }); }
+    for (const [x, z, h, r] of [[330, -40, 95, .4], [-335, 90, 85, 2.4], [60, -370, 110, 1.2]]) { m.push(x, 0, z, 0, r); m.set('yellow'); for (let y = 0; y < h; y += 5) { for (const a of [-2, 2]) for (const b of [-2, 2]) m.at(a, y + 2.5, b).cube(.5, 5, .5); m.bar([-2, y, 2], [2, y + 5, 2], .3); m.bar([2, y, -2], [2, y + 5, 2], .3); } for (let q = -5; q < 14; q++) { m.at(q * 6, h + 2, 1.5).cube(6, .6, .6); m.at(q * 6, h + 2, -1.5).cube(6, .6, .6); m.at(q * 6, h + 5, 0).cube(6, .6, .6); m.bar([q * 6 - 3, h + 2, 1.5], [q * 6, h + 5, 0], .3); m.bar([q * 6, h + 5, 0], [q * 6 + 3, h + 2, -1.5], .3); } m.set('concreteD').at(-26, h, 0).box(9, 6, 5, .4); m.set('black').at(55, h - 20, 0).cube(.3, 44, .3); m.set('metalD').at(0, h + 8, 0).box(5, 9, 5, .3, { tx: .3, tz: .3 }); this.lamp(0, h + 13, 0, 1.4, 1.4, 1.4, [1, .08, .03], 26); m.pop(); }
   }
   skyline() {
     const R = this.R, f = this.K.f; for (let i = 0; i < 120; i++) {
-      const ring = i < 46 ? 0 : i < 84 ? 1 : 2, a = R() * TAU, d = [330, 560, 980][ring] + R() * 160, x = Math.cos(a) * d, z = Math.sin(a) * d; const sd = -Math.cos(a) * .5 + Math.sin(a) * .85, k = sd > .8 ? .35 : 1; let h = ([60, 130, 260][ring] + R() * R() * [130, 260, 420][ring]) * k, w = [26, 46, 80][ring] * (.6 + R() * .8), y = 0; f.set(R() < .5 ? 'metalD' : 'hull'); f.push(x, 0, z, 0, (R() * 4 | 0) * .4);
+      const ring = i < 46 ? 0 : i < 84 ? 1 : 2, a = R() * TAU, d = [410, 640, 1060][ring] + R() * 160, x = Math.cos(a) * d, z = Math.sin(a) * d; const sd = -Math.cos(a) * .5 + Math.sin(a) * .85, k = sd > .8 ? .35 : 1; let h = ([60, 130, 260][ring] + R() * R() * [130, 260, 420][ring]) * k, w = [26, 46, 80][ring] * (.6 + R() * .8), y = 0; f.set(R() < .5 ? 'metalD' : 'hull'); f.push(x, 0, z, 0, (R() * 4 | 0) * .4);
       for (let s = 0; s < 4; s++) { const hh = h * [.5, .26, .15, .09][s]; f.set(s % 2 ? 'black' : 'metalD').at((R() - .5) * w * .2, y + hh / 2, (R() - .5) * w * .2).box(w, hh, w * (.7 + R() * .5), 1.6); f.set('metalD').at(0, y + hh, 0).box(w * 1.08, 3, w * 1.1, .6); if (R() < .6) f.at(w * .5, y + hh * .5, 0).box(w * .3, hh * (.4 + R() * .7), w * .3, 1); y += hh; w *= .68 + R() * .12; } f.at(0, y + h * .1, 0).cube(1.4, h * .22, 1.4); f.glow([1, .07, .03], 16).at(0, y + h * .21, 0).cube(4, 4, 4); f.pop();
     }
   }
@@ -250,10 +278,10 @@ export class World {
   makeTitans() { // colossal machines striding through the distant haze
     this.titans = []; const mk = () => { const k = new Kit(); k.set('hull').at(0, 96, 0).box(46, 30, 62, 5, { tx: .7, tz: .8 }); k.set('metalD').at(0, 118, 10).box(26, 18, 30, 4, { tx: .6 }); k.set('hull').at(0, 100, 40).box(24, 16, 26, 3, { tx: .8 }); k.glow([1, .12, .04], 26).at(0, 102, 53.4).cube(17, 2.4, 1); k.set('steel').at(24, 116, 34, Math.PI / 2, 0, 0).cyl(3.4, 74, 14, .5); k.at(-24, 116, 34, Math.PI / 2, 0, 0).cyl(3.4, 74, 14, .5); for (let i = 0; i < 5; i++) k.set('metalD').at((i - 2) * 8, 132, -14, -.3).cyl(1.6, 24, 8, .3); return k.geo(); };
     const leg = () => { const k = new Kit(); k.set('metalD').at(0, -22, 0, .25).box(12, 50, 15, 2, { bx: .7, bz: .7 }); k.set('hull').at(0, -46, 6).cyl(8, 13, 14, 1); k.set('hull').at(0, -68, 3, -.12).box(10, 46, 12, 2, { bx: 1.3, bz: 1.3 }); k.set('metalD').at(0, -90, 4).box(20, 7, 28, 2); return k.geo(); }; const gb = mk(), gl = leg();
-    for (const [x, z, h, s] of [[-420, 330, 1.9, 1], [470, -260, -1.2, 1.25]]) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = h; g.scale.setScalar(s); const b = new THREE.Mesh(gb, this.mats.f); g.add(b); const L = [-1, 1].map(q => { const l = new THREE.Mesh(gl, this.mats.f); l.position.set(q * 27, 92, 0); g.add(l); return l; }); this.root.add(g); this.titans.push({ g, b, L, x, z, h, t: rand(9), f: rand(6) }); }
+    for (const [x, z, h, s] of [[-560, 440, 1.9, 1], [620, -350, -1.2, 1.25]]) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = h; g.scale.setScalar(s); const b = new THREE.Mesh(gb, this.mats.f); g.add(b); const L = [-1, 1].map(q => { const l = new THREE.Mesh(gl, this.mats.f); l.position.set(q * 27, 92, 0); g.add(l); return l; }); this.root.add(g); this.titans.push({ g, b, L, x, z, h, t: rand(9), f: rand(6) }); }
   }
   propTypes(tex) {
-    for (const k of new Set(this.fix.map(p => p.k))) { const t = KINDS[k]; if (t.parts) continue; const K = { m: new Kit(), c: new Kit() }; t.make(K.m, K.c); t.parts = Object.entries(K).filter(([, q]) => q.P.length).map(([q, kit]) => ({ k: q, part: new Part(kit.geo(), PMATS(tex)[q], t.cap || 150, t.shadow ?? true) })); }
+    for (const k of new Set(this.fix.map(p => p.k))) { const t = KINDS[k]; if (t.parts) continue; const K = { m: new Kit(), c: new Kit() }; t.make(K.m, K.c); t.parts = Object.entries(K).filter(([, q]) => q.P.length).map(([q, kit]) => ({ k: q, part: new Part(kit.geo(), PMATS(tex)[q], (t.cap || 150) * 2, t.shadow ?? true) })); }
     if (World.pt) { this.pt = World.pt; return; }
     const mat = uber(tex.armor, { scale: .22, instanced: true }); this.propMat = mat; const g1 = new Kit(); g1.set('redC').at(0, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.9, 7, 20, .5); for (const x of [-2.4, 0, 2.4]) g1.set('metalD').at(x, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.98, .3, 20, .05); g1.set('yellow').at(1.2, 2.7, 0, 0, 0, Math.PI / 2).cyl(1.95, .7, 20, .03); for (const x of [-2.4, 2.4]) g1.set('frame').at(x, .7, 0).box(.7, 1.5, 3, .1); g1.set('steel').at(0, 4.7, 0).cyl(.4, .7, 10, .08); g1.glow([1, .25, .04], 6).at(3.55, 2.7, 0).cube(.1, .5, 1.6);
     const g2 = new Kit(); for (const [x, z, y] of [[0, 0, 0], [1.35, .2, 0], [.6, 1.2, 0], [.6, .4, 1.9]]) { g2.set(y ? 'yellow' : 'redC').at(x - .6, y + .95, z - .5).cyl(.62, 1.8, 14, .1); g2.set('metalD').at(x - .6, y + .95, z - .5).cyl(.66, .16, 14, .03); }
@@ -261,13 +289,13 @@ export class World {
     this.pt = World.pt = { fuel: { part: new Part(g1.geo(), mat, 40), hp: 90, r: 3, h: 4.6, boom: 11, dmg: 260 }, drum: { part: new Part(g2.geo(), mat, 60), hp: 30, r: 1.4, h: 3, boom: 6, dmg: 130 }, crate: { part: new Part(g3.geo(), mat, 70), hp: 50, r: 1.9, h: 2.8, boom: 0, dmg: 0 } };
   }
   resetProps() {
-    this.ruins?.reset(); this.ocean?.reset(); this.sea?.reset(); this.clearProps(); this.revive(); const r = rng(Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 16], ['drum', 26], ['crate', 30]]) for (let i = 0; i < n; i++) this.addProp(k, r);
+    this.ruins?.reset(); this.ocean?.reset(); this.sea?.reset(); this.clearProps(); this.revive(); const r = rng(Math.random() * 1e9 | 0); for (const [k, n] of [['fuel', 26], ['drum', 44], ['crate', 50]]) for (let i = 0; i < n; i++) this.addProp(k, r);
   }
   // co-op: the partner's barrels stand exactly where the host's do
   clearProps() { for (const p of this.props) p.col.on = false; this.cols = this.cols.filter(c => !c.prop); this.props = []; }
   revive(all = true) { for (const p of this.fix) { if (all) { p.alive = true; p.hp = p.t.hp * p.s; p.f = 0; } p.col.on = p.alive; if (p.alive) { this.cols.push(p.col); this.props.push(p); } } }
   setProps(l) { this.clearProps(); this.revive(false); for (const [id, k, x, z, s] of l) { const t = Object.hasOwn(this.pt, k) && this.pt[k]; if (!t || ![x, z, s].every(Number.isFinite)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(s * 6.28).setPosition(x, 0, z), seed: s }; this.props.push(col.prop); } }
-  addProp(k, r = Math.random) { const t = this.pt[k]; for (let q = 0; q < 20; q++) { const x = (r() - .5) * 350, z = (r() - .5) * 350; if (Math.hypot(x, z + 60) < 16 || !this.free(x, z, 5)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id: this.pid = (this.pid || 0) + 1, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(r() * 6.28).setPosition(x, 0, z), seed: r() }; this.props.push(col.prop); return; } }
+  addProp(k, r = Math.random) { const t = this.pt[k]; for (let q = 0; q < 20; q++) { const x = (r() - .5) * 510, z = (r() - .5) * 510; if (Math.hypot(x, z + 60) < 16 || !this.free(x, z, 5)) continue; const col = this.ccyl(x, 0, z, t.r, t.h); col.prop = { id: this.pid = (this.pid || 0) + 1, t, k, x, z, hp: t.hp, col, alive: true, f: 0, m: new THREE.Matrix4().makeRotationY(r() * 6.28).setPosition(x, 0, z), seed: r() }; this.props.push(col.prop); return; } }
   hitProp(p, dmg, far, dx = 0, dz = 0) {
     if (!p.alive) return; p.hp -= dmg; p.f = 1; if (p.hp > 0) return; p.alive = false; if (!far) G.net?.emit(['pr', p.id]); p.col.on = false; const t = p.t; if (p.fix) { if (!dx && !dz) { const c = G.player?.pos; if (c) { dx = p.x - c.x; dz = p.z - c.z; } } this.ruins.shatterProp(p, dx, dz); return; }
     if (t.boom) { const y = t.h * .5; setTimeout(() => { G.fx.explode(p.x, y, p.z, t.boom); G.combat.blast(p.x, y, p.z, t.boom * 1.5, t.dmg, { prop: true, far }); }, rand(20, 130)); } else { G.fx.explode(p.x, 1.4, p.z, 2.6); if (Math.random() < .5) G.game.dropSalvage(p.x, 1.5, p.z, 2); } G.game.regrow = (G.game.regrow || 0) + 1;
@@ -292,4 +320,5 @@ export class World {
   }
 }
 let PM = null; const PMATS = tex => PM ||= { m: uber(tex.metal, { scale: .1, instanced: true, cover: true }), c: uber(tex.concrete, { scale: .13, instanced: true, cover: true }) };
+const CS = 20, GO = 340, GN = GO * 2 / CS, cell = v => { const i = Math.floor((v + GO) / CS); return i < 0 ? 0 : i >= GN ? GN - 1 : i; }, _ray = []; let stamp = 0;
 const _res = {}, _p = new THREE.Vector3(), _q = new THREE.Vector3();

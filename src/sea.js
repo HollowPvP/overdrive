@@ -5,8 +5,8 @@ import { G, clamp, rand } from './ctx.js';
 import { NOISE } from './shaders.js';
 import { FOG_V, FOG_F, fogU } from './ground.js';
 import { T } from './particles.js';
-export const SPAN = 400;
-const HZ = 60, SPEED = 15, CN = 101, CS = SPAN / (CN - 1), MAXS = 640, V = (x, y, z) => new THREE.Vector3(x, y, z), _a = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(1, 1, 1);
+export const SPAN = 560;
+const HZ = 60, SPEED = 15, CN = 141, CS = SPAN / (CN - 1), MAXS = 640, V = (x, y, z) => new THREE.Vector3(x, y, z), _a = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(1, 1, 1);
 // wavelength, height, heading
 const WAVES = [[96, 1.02, .55], [63, .66, .12], [44, .48, 1.05], [31, .34, -.28], [22, .24, 1.5], [15.5, .165, .35], [11, .115, -.75], [7.8, .08, 1.9]].map(([l, a, h], i) => { const k = 2 * Math.PI / l; return { k, a, x: Math.sin(h), z: Math.cos(h), w: Math.sqrt(9.8 * k) * 1.15, p: i * 1.7 }; });
 const f3 = v => v.toFixed(5), DRAG = .55;

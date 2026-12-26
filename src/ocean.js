@@ -8,7 +8,7 @@ import { T } from './particles.js';
 import { Kit } from './kit.js';
 import { uber } from './materials.js';
 import { Part } from './rig.js';
-const EDGE = 199, LEVEL = -2.4, BED = -27, SPEED = 112, HOLD = 4.6, FALL = 1.15, LEN = 640, V = (x, y, z) => new THREE.Vector3(x, y, z), _a = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(1, 1, 1);
+const EDGE = 279, LEVEL = -2.4, BED = -27, SPEED = 112, HOLD = 4.6, FALL = 1.15, LEN = 640, V = (x, y, z) => new THREE.Vector3(x, y, z), _a = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(1, 1, 1);
 const sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 // opening of the trench at distance L from the quay, t seconds after the stroke: 0 closed, 1 fully parted
 const openAt = (L, t) => { const u = t - L / SPEED, k = clamp(1 - L / LEN, 0, 1) ** .45; if (u <= 0) return 0; const c = clamp((u - HOLD) / FALL, 0, 1); return (1 - (1 - Math.min(1, u / 1.25)) ** 3) * (1 - c * c) * k; };
@@ -73,7 +73,7 @@ export class Ocean {
   }
   spray(x, y, z, n, s, up) { const p = G.fx.p; for (let i = p.n(n); i > 0; i--) { const a = rand(6.28); p.add(T.DUST, x + rand(-3, 3), y, z + rand(-3, 3), Math.cos(a) * s, rand(.4, 1) * up, Math.sin(a) * s, rand(1, 2.1), 2.5, rand(7, 13), .60, .72, .83, .62, 1, -26, 1, rand(-.7, .7)); p.add(T.SPARK, x, y, z, Math.cos(a) * s * rand(2), rand(.6, 1.35) * up, Math.sin(a) * s * rand(2), rand(1, 1.9), .26, .1, .6, .75, .9, 1, .25, -40, 1); } }
   ashore() { // the returning wave breaks over the quay
-    const x0 = this.x; for (let i = -9; i <= 9; i++) this.spray(x0 + i * 11, 1, EDGE - 1, 7, 12, 44 - Math.abs(i) * 2.5); G.audio.at('crash', x0, 2, EDGE, 1.6, .7); G.fx.addShake(.8, x0, 2, EDGE); const hit = (p, r) => Math.abs(p.x - x0) < 105 && p.z > 138 && p.y < 10; const P = G.me; if (P && !P.dead && hit(P.pos)) { P.vel.z -= 52; P.vel.y = Math.max(P.vel.y, 16); P.ground = false; } if (!G.net || G.net.host) for (const e of [...G.enemies.list]) if (!e.dead && hit(e.p)) { G.enemies.damage(e, 420 + e.max * (e.boss ? .01 : .3), { x: e.c.x, y: e.c.y, z: e.c.z, aux: true, knock: 60, dx: 0, dy: 1, dz: -4, w: 'sea' }); if (!e.dead && !e.boss) e.stag = Math.max(e.stag, 1); }
+    const x0 = this.x; for (let i = -9; i <= 9; i++) this.spray(x0 + i * 11, 1, EDGE - 1, 7, 12, 44 - Math.abs(i) * 2.5); G.audio.at('crash', x0, 2, EDGE, 1.6, .7); G.fx.addShake(.8, x0, 2, EDGE); const hit = (p, r) => Math.abs(p.x - x0) < 105 && p.z > 218 && p.y < 10; const P = G.me; if (P && !P.dead && hit(P.pos)) { P.vel.z -= 52; P.vel.y = Math.max(P.vel.y, 16); P.ground = false; } if (!G.net || G.net.host) for (const e of [...G.enemies.list]) if (!e.dead && hit(e.p)) { G.enemies.damage(e, 420 + e.max * (e.boss ? .01 : .3), { x: e.c.x, y: e.c.y, z: e.c.z, aux: true, knock: 60, dx: 0, dy: 1, dz: -4, w: 'sea' }); if (!e.dead && !e.boss) e.stag = Math.max(e.stag, 1); }
   }
 }
 const O = {}, O2 = {};
