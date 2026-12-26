@@ -77,3 +77,6 @@ body.pad *{cursor:none!important}body.pad :is(button,input):focus{outline:3px so
 #cine[data-boss=abaddon] #ci-name{color:#ff4a2c;text-shadow:0 0 .5em #ff1a0099,0 .02em .2em #000}
 #ci-skip{position:absolute;z-index:1;right:3vw;bottom:4.6vh;color:#d8d2c6;font-size:1.1em}#ci-skip kbd{margin:0 .3em}#ci-skip i{display:block;height:3px;background:var(--or);margin-top:.3em;transform:scaleX(0);transform-origin:0 0}
 body.cut #hud,body.cut #ov{opacity:0}@media(prefers-reduced-motion:reduce){#cine *{animation:none!important}}
+
+#h-more{position:absolute;left:50%;top:10.6vh;transform:translateX(-50%);width:min(46vw,920px);display:flex;gap:1.2em}#h-more>div{flex:1}#h-more b{font:800 1.25em/1 SX,sans-serif}#h-more .bbar{height:.5em;margin-top:.15em}
+#h-shop{position:absolute;right:2.4vw;top:42%;width:23em;text-align:right}#h-shop .sp{color:#d8d2c6;font-weight:700}#h-shop.rich .sp{color:var(--or)}#h-shop .sc{position:relative;text-align:left;background:#120f0de6;border-left:4px solid var(--c);padding:.6em .8em .65em 3em;margin-bottom:.4em}#h-shop .sc kbd{position:absolute;left:.7em;top:.75em}#h-shop .sc b{font:800 1.4em/1 SX,sans-serif;color:#fff}#h-shop .sc p{color:#d8d2c6;font-size:.95em;margin-top:.2em}#h-shop:not(.rich) .sc{opacity:.6}

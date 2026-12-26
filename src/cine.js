@@ -109,6 +109,11 @@ export class Cine {
   hint() { const k = G.input.pad ? 'A' : 'Space', L = G.net ? G.net.people.filter(s => !this.votes.has(s.id)) : [], n = this.votes.has(G.net?.id ?? 0); $('ci-skip').innerHTML = n ? `Waiting for ${L.length === 1 ? L[0].name.replace(/[^\w .-]/g, '') : 'the others'} to skip` : `Hold <kbd>${k}</kbd> to skip${G.net && this.votes.size ? ', others are ready' : ''}<i></i>`; }
   vote(who) { const me = who === undefined, id = me ? G.net?.id ?? 0 : who; if (!this.on || this.votes.has(id)) return; this.votes.add(id); if (me) G.net?.emit(['cs']); this.hint(); }
   stop() { if (this.e) this.e.cut = false; this.on = false; this.e = null; this.el.className = ''; document.body.classList.remove('cut'); }
+  // Endless mode: no film. The boss drops straight into the fight.
+  quick(e) {
+    const f = FILMS[e.type]; if (!f) return; const P = G.me; if (this.e) this.stop(); this.B.set(e.p.x, 0, e.p.z); this.yaw = e.yaw; this.F.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)); this.S.set(this.F.z, 0, -this.F.x); this.m = 1; this.g = floor(e.p.x, e.p.z); if (f.r) smash(e, e.p.x, e.p.z, f.r); f.end(e, this); e.cut = false; if (e.tp) { e.tp.copy(e.p); e.ty = e.yaw; }
+    const { x, y, z } = e.p, g = this.g; G.fx.explode(x, g + 3, z, 20); G.fx.dust(x, g, z, 0, 0, 6, 26); G.fx.d.add(x, g, z, 22); G.gfx.shock(e.p, 150, .08, 1); G.gfx.flash(x, y + 10, z, 1, .4, .15, 2600, 170, .8); G.fx.addShake(.9, x, y, z); G.audio.play('boomL', 1, .7); G.audio.play('horn', .9, .9); G.hud.toast(e.name, NAMES[e.type], 'warn wave');
+  }
   finish() { const e = this.e; if (this.done) return; this.done = true; if (this.f.r) smash(e, e.p.x, e.p.z, this.f.r); this.f.end(e, this); if (e.tp) { e.tp.copy(e.p); e.ty = e.yaw; } }
   // runs in place of the boss's own thinking
   drive(e, dt) {
