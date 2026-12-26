@@ -8,7 +8,7 @@ const V = () => new THREE.Vector3(), _a = V(), _b = V(), _d = V(), _m = V(), GOL
 const E = () => G.enemies, live = () => G.enemies.list.filter(e => !e.dead && !e.hid && !e.dying), near = (p, r, skip) => { let b = null, bd = r; for (const e of live()) { if (skip?.has?.(e)) continue; const d = E().dist(e, p); if (d < bd) { bd = d; b = e; } } return b; };
 const shot = () => { G.game.stats.shots++; }, landed = () => { G.game.stats.hits++; };
 const tell = (k, a, b) => G.net?.emit(['ln', k, [a.x, a.y, a.z], [b.x, b.y, b.z]]);
-// a pull that also works from the partner's machine
+// a pull that also works from a guest's machine
 function drag(e, x, y, z, v, lift = 0) { if (e.boss || e.type === 'siege') return; _d.set(x - e.c.x, y - e.c.y, z - e.c.z); const l = _d.length() || 1, k = Math.min(v, l * 6) / l; if (G.net && !G.net.host) { G.net.pulls.set(e.id, [_d.x * k, _d.y * k + lift, _d.z * k, .25]); return; } e.vel.set(_d.x * k, e.F.fly ? _d.y * k + 4 : e.vel.y + lift, _d.z * k); e.stag = Math.max(e.stag, .22); }
 export const LINE = { sun: [[8, 3.6, .8], 1], arc: [[2, 5, 10], 0], orb: [[3, 6, 9], 1] };
 
@@ -58,7 +58,7 @@ export function prism(C, o, d, dmg, c, od, seen) { let p = o.clone(), n = 2, k =
 export const BEH = {
   prox(p, dt, C) { if (p.t > .05 && !p.ghost && near(p.p, 5.5)) { C.splash(p); return true; } },
   saw(p) { if (p.t > .1 && Math.random() < .3) G.fx.p.add(T.SPARK, p.p.x, p.p.y, p.p.z, rand(-9, 9), rand(0, 9), rand(-9, 9), .2, .08, .02, 9, 4, 1); },
-  disc(p, dt) { const c = (p.ghost ? G.net?.ally : G.player)?.center; if (!c) return true; if (!p.a && p.t > .42) { p.a = 1; p.hits = null; } if (p.a) { _a.subVectors(c, p.p); const l = _a.length(); if (l < 7) return true; p.v.lerp(_a.multiplyScalar(210 / l), 1 - Math.exp(-7 * dt)); } else p.v.multiplyScalar(Math.exp(-.9 * dt)); },
+  disc(p, dt) { const c = (p.ghost ? p.by : G.player)?.center; if (!c) return true; if (!p.a && p.t > .42) { p.a = 1; p.hits = null; } if (p.a) { _a.subVectors(c, p.p); const l = _a.length(); if (l < 7) return true; p.v.lerp(_a.multiplyScalar(210 / l), 1 - Math.exp(-7 * dt)); } else p.v.multiplyScalar(Math.exp(-.9 * dt)); },
   hole(p) { const C = G.combat; if (Math.random() < .8) { const a = rand(6.28); G.fx.p.add(T.PLASMA, p.p.x + Math.cos(a) * 4, p.p.y + rand(-3, 3), p.p.z + Math.sin(a) * 4, -Math.cos(a) * 14, 0, -Math.sin(a) * 14, .25, .4, 1.4, 3, .7, 6); } if (!p.ghost && p.t > p.life - .05) { hole(p.p, 1); return true; } if (!p.ghost && p.t > .12 && near(p.p, 9)) { hole(p.p, 1); return true; } },
   mine(p, dt, C) { const g = G.world.groundAt(p.p.x, p.p.z, p.p.y + 2) + .7; if (p.a === 2) { p.v.y -= 60 * dt; return; } if (p.p.y > g + .1 || p.v.y > 0) { p.v.y -= 80 * dt; if (p.p.y + p.v.y * dt < g) { p.p.y = g; p.v.set(0, 0, 0); p.a = 1; } } if (p.a !== 1) return; p.v.set(0, 0, 0);  if (Math.sin(p.t * 9 + p.seed) > .5) G.fx.p.add(T.GLOW, p.p.x, p.p.y + .6, p.p.z, 0, 0, 0, .06, 1.2, .6, 9, 1.6, .4); if (p.ghost) return 2; const e = p.t > .7 ? near(p.p, 24) : null; if (e) { p.a = 2; p.t = p.life - 1.2; const t = .32; p.v.set((e.c.x + e.vel.x * t - p.p.x) / t, (e.c.y - p.p.y) / t + 9, (e.c.z + e.vel.z * t - p.p.z) / t); const l = p.v.length(); if (l > 130) p.v.multiplyScalar(130 / l); G.audio.at('lock', p.p.x, p.p.y, p.p.z, .4, 1.6); return; } return 2; },
   lava(p, dt) { p.v.y -= 70 * dt; if (Math.random() < .6) G.fx.p.add(T.FIRE, p.p.x, p.p.y, p.p.z, 0, 4, 0, .4, 1.2, 2.4, 1, .7, .5); },

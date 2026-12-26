@@ -96,23 +96,23 @@ const RIDE = { chase: 1, jet: 1, far: 1 }; // shots tied to a moving machine kee
 const NAMES = { boss: 'SIEGE FORTRESS', vesper: 'STRIKE CARRIER', ixion: 'SIEGE WHEEL', asura: 'THE DUELIST', seraph: 'THE EYE', typhon: 'THE WORM', abaddon: 'EVERY MACHINE YOU KILLED WAS HIS' };
 
 export class Cine {
-  constructor() { this.on = false; this.e = null; this.t = 0; this.B = V(); this.F = V(); this.S = V(); this.pos = V(); this.quat = new THREE.Quaternion(); this.fov = 50; this.el = $('cine'); this.votes = [false, false]; }
+  constructor() { this.on = false; this.e = null; this.t = 0; this.B = V(); this.F = V(); this.S = V(); this.pos = V(); this.quat = new THREE.Quaternion(); this.fov = 50; this.el = $('cine'); this.votes = new Set(); }
   // where a point of the film is in the world
   at(f, s, out = V()) { return out.set(this.B.x + this.F.x * f + this.S.x * s, 0, this.B.z + this.F.z * f + this.S.z * s); }
   put(e, f, s) { this.at(f, s, _p); e.p.x = _p.x; e.p.z = _p.z; if (!e.F.fly && e.type !== 'typhon' && e.type !== 'abaddon') e.p.y = floor(e.p.x, e.p.z); }
   start(e) {
-    const P = G.me, f = this.f = FILMS[e.type]; if (!f) return; this.stop(); this.on = true; this.e = e; e.cut = true; this.t = 0; this.i = -1; this.votes = [false, false]; this.hold = 0; this.arm = false; this.told = false; this.odT = P.odT; this.min = 1;
-    this.B.set(e.p.x, 0, e.p.z); this.yaw = e.yaw; this.F.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)); // the spawn heading is shared, so both players see the same film
+    const P = G.me, f = this.f = FILMS[e.type]; if (!f) return; this.stop(); this.on = true; this.e = e; e.cut = true; this.t = 0; this.i = -1; this.votes = new Set(); this.hold = 0; this.arm = false; this.told = false; this.odT = P.odT; this.min = 1;
+    this.B.set(e.p.x, 0, e.p.z); this.yaw = e.yaw; this.F.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)); // the spawn heading is shared, so every player sees the same film
     this.S.set(this.F.z, 0, -this.F.x); this.m = 1; const run = f.run || 50, over = s => Math.max(0, Math.abs(e.p.x - this.S.x * run * s) - 172) + Math.max(0, Math.abs(e.p.z - this.S.z * run * s) - 172); if (over(-1) < over(1)) { this.m = -1; this.S.negate(); } this.g = floor(e.p.x, e.p.z); e.yaw = this.yaw;
     G.input.end(); this.el.classList.remove('named'); $('ci-name').textContent = e.name; $('ci-sub').textContent = NAMES[e.type]; this.el.dataset.boss = e.type; this.hint(); G.gfx.u.fade = 1; G.audio.quiet();
   }
-  hint() { const k = G.input.pad ? 'A' : 'Space', n = G.net && this.votes[0]; $('ci-skip').innerHTML = n ? `Waiting for ${G.net.peer.name.replace(/[^\w .-]/g, '')} to skip` : `Hold <kbd>${k}</kbd> to skip${G.net && this.votes[1] ? ', your partner is ready' : ''}<i></i>`; }
-  vote(who) { if (!this.on || this.votes[who]) return; this.votes[who] = true; if (!who) G.net?.emit(['cs']); this.hint(); }
+  hint() { const k = G.input.pad ? 'A' : 'Space', L = G.net ? G.net.people.filter(s => !this.votes.has(s.id)) : [], n = this.votes.has(G.net?.id ?? 0); $('ci-skip').innerHTML = n ? `Waiting for ${L.length === 1 ? L[0].name.replace(/[^\w .-]/g, '') : 'the others'} to skip` : `Hold <kbd>${k}</kbd> to skip${G.net && this.votes.size ? ', others are ready' : ''}<i></i>`; }
+  vote(who) { const me = who === undefined, id = me ? G.net?.id ?? 0 : who; if (!this.on || this.votes.has(id)) return; this.votes.add(id); if (me) G.net?.emit(['cs']); this.hint(); }
   stop() { if (this.e) this.e.cut = false; this.on = false; this.e = null; this.el.className = ''; document.body.classList.remove('cut'); }
   finish() { const e = this.e; if (this.done) return; this.done = true; if (this.f.r) smash(e, e.p.x, e.p.z, this.f.r); this.f.end(e, this); if (e.tp) { e.tp.copy(e.p); e.ty = e.yaw; } }
   // runs in place of the boss's own thinking
   drive(e, dt) {
-    if (e !== this.e) { e.cut = false; return; } const f = this.f, t0 = this.t; this.t += dt; if (this.votes[0] && (!G.net || this.votes[1])) this.t = Math.max(this.t, f.T); const t = this.t; if (t >= f.T) { this.finish(); return; } this.done = false;
+    if (e !== this.e) { e.cut = false; return; } const f = this.f, t0 = this.t; this.t += dt; if (this.votes.has(G.net?.id ?? 0) && (!G.net || G.net.people.every(s => this.votes.has(s.id)))) this.t = Math.max(this.t, f.T); const t = this.t; if (t >= f.T) { this.finish(); return; } this.done = false;
     f.play(e, t, dt, v => t0 < v && t >= v, this); if (t >= f.title && !this.told) { this.told = true; this.el.classList.add('named'); }
   }
   post(e) { if (this.e === e && !this.done) this.f.post?.(e, this.t); }
@@ -120,7 +120,7 @@ export class Cine {
   camera(raw) {
     if (!this.on) return; const e = this.e, P = G.me, f = this.f, c = G.cam, t = this.t, live = G.state === 'play'; if (!live && G.state !== 'pause' || !G.enemies.list.includes(e)) { this.stop(); return; }
     P.inv = Math.max(P.inv, .4); P.odT = this.odT; if (t < f.T) { P.yaw = Math.atan2(e.p.x - P.pos.x, e.p.z - P.pos.z); if (t < f.T - .1 && t > 2) P.yaw = Math.atan2(this.B.x - P.pos.x, this.B.z - P.pos.z); P.pitch = .06; }
-    const dn = !G.input.mute && (G.input.k.has('Space') || G.input.pad && G.input.pk.has('Space')); if (!dn) this.arm = true; this.hold = dn && this.arm && !this.votes[0] ? this.hold + raw : 0; const bar = $('ci-skip').querySelector('i'); if (bar) bar.style.transform = `scaleX(${clamp(this.hold / .55, 0, 1)})`; if (this.hold > .55) this.vote(0);
+    const dn = !G.input.mute && (G.input.k.has('Space') || G.input.pad && G.input.pk.has('Space')); if (!dn) this.arm = true; this.hold = dn && this.arm && !this.votes.has(G.net?.id ?? 0) ? this.hold + raw : 0; const bar = $('ci-skip').querySelector('i'); if (bar) bar.style.transform = `scaleX(${clamp(this.hold / .55, 0, 1)})`; if (this.hold > .55) this.vote();
     if (t >= f.T) { // hand the view back: swoop from the last shot to the cockpit
       if (t >= f.T + OUT) { this.stop(); return; } this.el.classList.add('out'); const k = smooth(0, 1, (t - f.T) / OUT); _p.copy(this.pos).lerp(c.position, k); _q.copy(this.quat).slerp(c.quaternion, k); c.position.copy(_p); c.quaternion.copy(_q); this.lens(lerp(this.fov, P.fov, k)); return;
     }
